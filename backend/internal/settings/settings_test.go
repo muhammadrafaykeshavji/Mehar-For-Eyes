@@ -78,6 +78,10 @@ func (f *fakeStore) UpsertSiteSettings(_ context.Context, arg sqlcgen.UpsertSite
 		LensGuideHeading:     arg.LensGuideHeading,
 		LensGuideSubtitle:    arg.LensGuideSubtitle,
 		LensOptionsJson:      arg.LensOptionsJson,
+		ShowVirtualTryOn:     arg.ShowVirtualTryOn,
+		HeroSlidesJson:       arg.HeroSlidesJson,
+		ShowAiAssistant:      arg.ShowAiAssistant,
+		AiBusinessNotes:      arg.AiBusinessNotes,
 		UpdatedAt:            pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
 	}
 	return f.row, nil
@@ -184,7 +188,83 @@ func TestUpdateAndGetSettings(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if out.WhatsappNumber != "923217654321" || out.ThemePreset != "dark_luxury" || out.HeroLayout != "cinematic" {
+	if out.WhatsappNumber != "923217654321" || out.ThemePreset != "dark_luxury" || out.HeroLayout != "cinematic" || out.ShowVirtualTryOn || !out.ShowAiAssistant {
 		t.Fatalf("unexpected output: %+v", out)
+	}
+	if len(out.HeroSlides) != 1 || len(out.HeroSlides[0].Pins) != 3 {
+		t.Fatalf("expected default hero slide with 3 pins, got %+v", out.HeroSlides)
+	}
+
+	enable := true
+	disableAI := false
+	in.ShowVirtualTryOn = &enable
+	in.ShowAiAssistant = &disableAI
+	in.AiBusinessNotes = "Free home delivery across Lahore over Rs 5,000."
+	in.HeroSlides = []HeroSlide{
+		{
+			ID:          "s1",
+			ImageUrl:    "/uploads/site/hero-1.webp",
+			HeaderTitle: "SUMMER LOOKBOOK",
+			HeaderBadge: "LIMITED",
+			ShowPins:    true,
+			Pins: []HeroPin{
+				{
+					ID:       "p1",
+					ShortTab: "Rim",
+					Label:    "Acetate Rim",
+					LoupeTag: "RIM // 6MM",
+					Detail:   "Italian acetate front.",
+					X:        2,
+					Y:        99,
+				},
+			},
+		},
+		{
+			ID:          "s2",
+			ImageUrl:    "/images/editorial/hero-campaign.jpg",
+			HeaderTitle: "CLEAN SLIDE",
+			ShowPins:    false,
+			Pins:        []HeroPin{},
+		},
+	}
+	body2, _ := json.Marshal(in)
+	req2 := httptest.NewRequest(http.MethodPut, "/api/admin/settings", bytes.NewReader(body2))
+	rec2 := httptest.NewRecorder()
+	svc.Update(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("expected 200 on toggle enable, got %d: %s", rec2.Code, rec2.Body.String())
+	}
+	var out2 Response
+	if err := json.Unmarshal(rec2.Body.Bytes(), &out2); err != nil {
+		t.Fatalf("unmarshal 2: %v", err)
+	}
+	if !out2.ShowVirtualTryOn || out2.ShowAiAssistant || out2.AiBusinessNotes != "Free home delivery across Lahore over Rs 5,000." {
+		t.Fatalf("expected ShowVirtualTryOn=true, ShowAiAssistant=false, and AiBusinessNotes saved, got %+v", out2)
+	}
+	if len(out2.HeroSlides) != 2 || out2.HeroSlides[1].ShowPins {
+		t.Fatalf("expected 2 slides with second show_pins=false, got %+v", out2.HeroSlides)
+	}
+	if out2.HeroSlides[0].Pins[0].X != 5 || out2.HeroSlides[0].Pins[0].Y != 95 {
+		t.Fatalf("expected clamped coordinates (5,95), got (%v,%v)", out2.HeroSlides[0].Pins[0].X, out2.HeroSlides[0].Pins[0].Y)
+	}
+
+	inBad := in
+	inBad.HeroSlides = []HeroSlide{{ImageUrl: "https://evil.example/img.jpg"}}
+	badBody, _ := json.Marshal(inBad)
+	badReq := httptest.NewRequest(http.MethodPut, "/api/admin/settings", bytes.NewReader(badBody))
+	badRec := httptest.NewRecorder()
+	svc.Update(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for external slide URL, got %d", badRec.Code)
+	}
+
+	inBad2 := in
+	inBad2.HeroSlides = []HeroSlide{{ImageUrl: "/uploads/../secret.jpg"}}
+	badBody2, _ := json.Marshal(inBad2)
+	badReq2 := httptest.NewRequest(http.MethodPut, "/api/admin/settings", bytes.NewReader(badBody2))
+	badRec2 := httptest.NewRecorder()
+	svc.Update(badRec2, badReq2)
+	if badRec2.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for traversal slide URL, got %d", badRec2.Code)
 	}
 }

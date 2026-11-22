@@ -8,20 +8,12 @@ type FeaturedFrameCardProps = {
   priority?: boolean;
 };
 
-const CALIPER_SPECS = [
-  "52 □ 19 — 145",
-  "49 □ 21 — 145",
-  "54 □ 17 — 148",
-  "51 □ 20 — 142",
-];
-
 export function FeaturedFrameCard({
   product,
   index = 0,
   priority = false,
 }: FeaturedFrameCardProps) {
   const image = product.images[0] || "/images/products/aviator-gold.jpg";
-  const specCode = CALIPER_SPECS[index % CALIPER_SPECS.length];
   const archiveNo = String(index + 1).padStart(2, "0");
   const isCharcoalEdition = index % 4 === 1;
 
@@ -71,7 +63,9 @@ export function FeaturedFrameCard({
         {/* Hover Slide-Up Spec Bar */}
         <div className="absolute inset-x-0 bottom-0 translate-y-full border-t border-[#5AA2E6]/30 bg-[#15181E]/90 px-4 py-2.5 text-[#F4F2EC] backdrop-blur-md transition-transform duration-300 group-hover:translate-y-0">
           <div className="flex items-center justify-between font-mono text-[10px] tracking-widest uppercase">
-            <span>CALIPER: {specCode}</span>
+            <span>
+              {product.gender} · {product.material}
+            </span>
             <span className="text-[#82C3FF]">INSPECT SPEC ↗</span>
           </div>
         </div>

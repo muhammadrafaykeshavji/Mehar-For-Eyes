@@ -35,8 +35,18 @@ services:
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?set ADMIN_PASSWORD_HASH in .env.prod}
       COOKIE_SECURE: "true"
       TRUST_PROXY: "true"
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-huggingface}
+      HF_SPACE_URL: ${HF_SPACE_URL:-https://trellis-community-trellis.hf.space}
+      HF_TOKEN: ${HF_TOKEN:-}
+      PUBLIC_DIR: /data/public
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
     volumes:
       - uploads:/data/uploads
+      - ./public:/data/public:ro
     expose:
       - "8080"
     networks:

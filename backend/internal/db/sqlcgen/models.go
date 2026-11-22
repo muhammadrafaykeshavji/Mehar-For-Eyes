@@ -98,4 +98,8 @@ type SiteSetting struct {
 	LensGuideHeading     string             `json:"lens_guide_heading"`
 	LensGuideSubtitle    string             `json:"lens_guide_subtitle"`
 	LensOptionsJson      string             `json:"lens_options_json"`
+	ShowVirtualTryOn     bool               `json:"show_virtual_try_on"`
+	HeroSlidesJson       string             `json:"hero_slides_json"`
+	ShowAiAssistant      bool               `json:"show_ai_assistant"`
+	AiBusinessNotes      string             `json:"ai_business_notes"`
 }

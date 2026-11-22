@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 
 interface AdminShellProps {
   children: ReactNode;
@@ -27,6 +31,12 @@ const navLinks = [
     icon: "✦",
     exact: false,
   },
+  {
+    href: "/admin/guide",
+    label: "Admin Guide & Help",
+    icon: "◈",
+    exact: false,
+  },
 ] as const;
 
 const liveStoreLinks = [
@@ -35,19 +45,34 @@ const liveStoreLinks = [
   { href: "/about", label: "Optical Lab & About ↗" },
 ] as const;
 
+const ADMIN_THEME_EVENT = "mehar-admin-theme-change";
+
+function subscribeAdminTheme(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(ADMIN_THEME_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(ADMIN_THEME_EVENT, onStoreChange);
+  };
+}
+
+function getAdminThemeSnapshot(): "dark_slate" | "light_saas" {
+  const saved = window.localStorage.getItem("mehar_admin_theme");
+  return saved === "light_saas" || saved === "dark_slate" ? saved : "dark_slate";
+}
+
+function getAdminThemeServerSnapshot(): "dark_slate" | "light_saas" {
+  return "dark_slate";
+}
+
 export function AdminShell({ children }: AdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [adminTheme, setAdminTheme] = useState<"dark_slate" | "light_saas">(
-    () => {
-      if (typeof window !== "undefined") {
-        const saved = window.localStorage.getItem("mehar_admin_theme");
-        if (saved === "light_saas" || saved === "dark_slate") {
-          return saved;
-        }
-      }
-      return "dark_slate";
-    },
+  const adminTheme = useSyncExternalStore(
+    subscribeAdminTheme,
+    getAdminThemeSnapshot,
+    getAdminThemeServerSnapshot,
   );
 
   // Automatically attach X-Admin-Session header from localStorage to /api/admin/* fetches
@@ -115,8 +140,8 @@ export function AdminShell({ children }: AdminShellProps) {
 
   function toggleAdminTheme() {
     const next = adminTheme === "dark_slate" ? "light_saas" : "dark_slate";
-    setAdminTheme(next);
     window.localStorage.setItem("mehar_admin_theme", next);
+    window.dispatchEvent(new Event(ADMIN_THEME_EVENT));
   }
 
   // Isolate Admin Console palette from customer storefront theme variables
@@ -206,10 +231,10 @@ export function AdminShell({ children }: AdminShellProps) {
   return (
     <div
       style={paletteVars}
-      className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[16.5rem_1fr]"
+      className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[16.5rem_1fr] print:block print:bg-white print:text-slate-900"
     >
       {/* Sidebar (Desktop) & Topbar (Mobile) */}
-      <aside className="border-b border-foreground/10 bg-surface lg:flex lg:min-h-screen lg:flex-col lg:justify-between lg:border-r lg:border-b-0">
+      <aside className="border-b border-foreground/10 bg-surface lg:flex lg:min-h-screen lg:flex-col lg:justify-between lg:border-r lg:border-b-0 print:hidden">
         <div>
           {/* Brand Header */}
           <div className="flex items-center justify-between border-b border-foreground/10 px-5 py-5">
@@ -322,7 +347,7 @@ export function AdminShell({ children }: AdminShellProps) {
       {/* Main Content Workspace */}
       <div className="min-w-0 flex-1">
         <div
-          className={`mx-auto w-full px-4 py-6 sm:px-8 sm:py-8 ${
+          className={`mx-auto w-full px-4 py-6 sm:px-8 sm:py-8 print:max-w-none print:p-0 ${
             isCustomizerRoute ? "max-w-[1600px]" : "max-w-6xl"
           }`}
         >

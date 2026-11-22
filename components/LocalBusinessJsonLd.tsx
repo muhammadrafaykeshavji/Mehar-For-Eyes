@@ -4,7 +4,7 @@ import { siteConfig } from "@/lib/site";
 
 export default async function LocalBusinessJsonLd() {
   "use cache";
-  cacheLife({ revalidate: 60, stale: 60, expire: 3600 });
+  cacheLife({ revalidate: 300, stale: 300, expire: 3600 });
   cacheTag("settings");
 
   const settings = await getSiteSettings();

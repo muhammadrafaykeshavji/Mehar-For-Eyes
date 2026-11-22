@@ -10,7 +10,7 @@ import (
 )
 
 const getSiteSettings = `-- name: GetSiteSettings :one
-SELECT id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json FROM site_settings WHERE id = 1 LIMIT 1
+SELECT id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes FROM site_settings WHERE id = 1 LIMIT 1
 `
 
 func (q *Queries) GetSiteSettings(ctx context.Context) (SiteSetting, error) {
@@ -72,6 +72,10 @@ func (q *Queries) GetSiteSettings(ctx context.Context) (SiteSetting, error) {
 		&i.LensGuideHeading,
 		&i.LensGuideSubtitle,
 		&i.LensOptionsJson,
+		&i.ShowVirtualTryOn,
+		&i.HeroSlidesJson,
+		&i.ShowAiAssistant,
+		&i.AiBusinessNotes,
 	)
 	return i, err
 }
@@ -132,6 +136,10 @@ INSERT INTO site_settings (
     lens_guide_heading,
     lens_guide_subtitle,
     lens_options_json,
+    show_virtual_try_on,
+    hero_slides_json,
+    show_ai_assistant,
+    ai_business_notes,
     updated_at
 ) VALUES (
     1,
@@ -140,7 +148,7 @@ INSERT INTO site_settings (
     $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
     $31, $32, $33, $34, $35, $36, $37, $38, $39, $40,
     $41, $42, $43, $44, $45, $46, $47, $48, $49, $50,
-    $51, $52, $53, NOW()
+    $51, $52, $53, $54, $55, $56, $57, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     shop_name = EXCLUDED.shop_name,
@@ -196,8 +204,12 @@ ON CONFLICT (id) DO UPDATE SET
     lens_guide_heading = EXCLUDED.lens_guide_heading,
     lens_guide_subtitle = EXCLUDED.lens_guide_subtitle,
     lens_options_json = EXCLUDED.lens_options_json,
+    show_virtual_try_on = EXCLUDED.show_virtual_try_on,
+    hero_slides_json = EXCLUDED.hero_slides_json,
+    show_ai_assistant = EXCLUDED.show_ai_assistant,
+    ai_business_notes = EXCLUDED.ai_business_notes,
     updated_at = NOW()
-RETURNING id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json
+RETURNING id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes
 `
 
 type UpsertSiteSettingsParams struct {
@@ -254,6 +266,10 @@ type UpsertSiteSettingsParams struct {
 	LensGuideHeading     string   `json:"lens_guide_heading"`
 	LensGuideSubtitle    string   `json:"lens_guide_subtitle"`
 	LensOptionsJson      string   `json:"lens_options_json"`
+	ShowVirtualTryOn     bool     `json:"show_virtual_try_on"`
+	HeroSlidesJson       string   `json:"hero_slides_json"`
+	ShowAiAssistant      bool     `json:"show_ai_assistant"`
+	AiBusinessNotes      string   `json:"ai_business_notes"`
 }
 
 func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (SiteSetting, error) {
@@ -311,6 +327,10 @@ func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettings
 		arg.LensGuideHeading,
 		arg.LensGuideSubtitle,
 		arg.LensOptionsJson,
+		arg.ShowVirtualTryOn,
+		arg.HeroSlidesJson,
+		arg.ShowAiAssistant,
+		arg.AiBusinessNotes,
 	)
 	var i SiteSetting
 	err := row.Scan(
@@ -369,6 +389,10 @@ func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettings
 		&i.LensGuideHeading,
 		&i.LensGuideSubtitle,
 		&i.LensOptionsJson,
+		&i.ShowVirtualTryOn,
+		&i.HeroSlidesJson,
+		&i.ShowAiAssistant,
+		&i.AiBusinessNotes,
 	)
 	return i, err
 }

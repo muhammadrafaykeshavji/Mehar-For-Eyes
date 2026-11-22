@@ -37,6 +37,25 @@ type LensOption struct {
 	PriceHint   string `json:"priceHint"`
 }
 
+type HeroPin struct {
+	ID       string  `json:"id"`
+	ShortTab string  `json:"short_tab"`
+	Label    string  `json:"label"`
+	LoupeTag string  `json:"loupe_tag"`
+	Detail   string  `json:"detail"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+}
+
+type HeroSlide struct {
+	ID          string    `json:"id"`
+	ImageUrl    string    `json:"image_url"`
+	HeaderTitle string    `json:"header_title"`
+	HeaderBadge string    `json:"header_badge"`
+	ShowPins    bool      `json:"show_pins"`
+	Pins        []HeroPin `json:"pins"`
+}
+
 type Response struct {
 	ShopName             string       `json:"shop_name"`
 	Tagline              string       `json:"tagline"`
@@ -91,6 +110,10 @@ type Response struct {
 	LensGuideHeading     string       `json:"lens_guide_heading"`
 	LensGuideSubtitle    string       `json:"lens_guide_subtitle"`
 	LensOptions          []LensOption `json:"lens_options"`
+	ShowVirtualTryOn     bool         `json:"show_virtual_try_on"`
+	HeroSlides           []HeroSlide  `json:"hero_slides"`
+	ShowAiAssistant      bool         `json:"show_ai_assistant"`
+	AiBusinessNotes      string       `json:"ai_business_notes"`
 	UpdatedAt            time.Time    `json:"updated_at"`
 }
 
@@ -148,6 +171,10 @@ type Input struct {
 	LensGuideHeading     string       `json:"lens_guide_heading"`
 	LensGuideSubtitle    string       `json:"lens_guide_subtitle"`
 	LensOptions          []LensOption `json:"lens_options"`
+	ShowVirtualTryOn     *bool        `json:"show_virtual_try_on"`
+	HeroSlides           []HeroSlide  `json:"hero_slides"`
+	ShowAiAssistant      *bool        `json:"show_ai_assistant"`
+	AiBusinessNotes      string       `json:"ai_business_notes"`
 }
 
 var (
@@ -178,6 +205,70 @@ var (
 		"light_saas": true,
 	}
 )
+
+func DefaultHeroSlides(heroImage string) []HeroSlide {
+	img := strings.TrimSpace(heroImage)
+	if !isSafeLocalImagePath(img) {
+		img = "/images/editorial/hero-campaign.jpg"
+	}
+	return []HeroSlide{
+		{
+			ID:          "slide-1",
+			ImageUrl:    img,
+			HeaderTitle: "LOOKBOOK ARCHIVE // SERIES 04",
+			HeaderBadge: "SAPPHIRE AR",
+			ShowPins:    true,
+			Pins: []HeroPin{
+				{
+					ID:       "bridge",
+					ShortTab: "Bridge",
+					Label:    "24K Filigree Bridge",
+					LoupeTag: "BRIDGE // TI-6AL-4V",
+					Detail:   "Japanese Beta-Titanium nose bridge engineered for zero-pinch weight distribution.",
+					X:        46,
+					Y:        41,
+				},
+				{
+					ID:       "lens",
+					ShortTab: "Sapphire Lens",
+					Label:    "Sapphire AR Blue-Cut",
+					LoupeTag: "GLACIER AR // +2.00D",
+					Detail:   "Multi-layer anti-reflective glacier optical coating filtering 415–455nm digital blue light.",
+					X:        36,
+					Y:        44,
+				},
+				{
+					ID:       "temple",
+					ShortTab: "Temple Acetate",
+					Label:    "Mazzucchelli Acetate",
+					LoupeTag: "TEMPLE // 8MM ACETATE",
+					Detail:   "Hand-tumbled Italian cellulose acetate cured for 12 weeks for deep architectural luster.",
+					X:        58,
+					Y:        39,
+				},
+			},
+		},
+	}
+}
+
+func isSafeLocalImagePath(p string) bool {
+	if p == "" || strings.Contains(p, "..") || strings.Contains(p, `\`) {
+		return false
+	}
+	return strings.HasPrefix(p, "/uploads/") ||
+		strings.HasPrefix(p, "/images/") ||
+		strings.HasPrefix(p, "/placeholders/")
+}
+
+func clampCoord(v float64) float64 {
+	if v < 5 {
+		return 5
+	}
+	if v > 95 {
+		return 95
+	}
+	return v
+}
 
 func DefaultLensOptions() []LensOption {
 	return []LensOption{
@@ -216,8 +307,8 @@ func DefaultSettings() Response {
 		WhatsappNumber:       "923000000000",
 		PhoneNumber:          "923000000000",
 		AddressStreet:        "Main Commercial Area",
-		AddressCity:          "Lahore",
-		AddressRegion:        "Punjab",
+		AddressCity:          "Karachi",
+		AddressRegion:        "Sindh",
 		AddressCountry:       "PK",
 		OpeningHours:         "Mon–Sat, 11:00 AM – 9:00 PM",
 		MapEmbedUrl:          "",
@@ -268,6 +359,10 @@ func DefaultSettings() Response {
 		LensGuideHeading:    "Prescription Lenses & Optical Coatings",
 		LensGuideSubtitle:   "Fitted in-house to your prescription or zero-power everyday protection.",
 		LensOptions:         DefaultLensOptions(),
+		ShowVirtualTryOn:    false,
+		HeroSlides:          DefaultHeroSlides(""),
+		ShowAiAssistant:     true,
+		AiBusinessNotes:     "",
 		UpdatedAt:           time.Now().UTC(),
 	}
 }
@@ -532,8 +627,8 @@ func (in *Input) NormalizeAndValidate() (sqlcgen.UpsertSiteSettingsParams, error
 	}
 
 	heroImg := strings.TrimSpace(in.HeroImageUrl)
-	if heroImg != "" && !strings.HasPrefix(heroImg, "/uploads/") && !strings.HasPrefix(heroImg, "/placeholders/") {
-		return out, errors.New("hero_image_url must be a local /uploads/ or /placeholders/ path")
+	if heroImg != "" && !isSafeLocalImagePath(heroImg) {
+		return out, errors.New("hero_image_url must be a local /uploads/, /images/, or /placeholders/ path")
 	}
 	out.HeroImageUrl = heroImg
 
@@ -636,6 +731,103 @@ func (in *Input) NormalizeAndValidate() (sqlcgen.UpsertSiteSettingsParams, error
 	}
 	out.LensOptionsJson = string(lensBytes)
 
+	out.ShowVirtualTryOn = false
+	if in.ShowVirtualTryOn != nil {
+		out.ShowVirtualTryOn = *in.ShowVirtualTryOn
+	}
+
+	if len(in.HeroSlides) > 8 {
+		return out, errors.New("at most 8 hero_slides are allowed")
+	}
+	cleanedSlides := make([]HeroSlide, 0, len(in.HeroSlides))
+	for sIdx, sl := range in.HeroSlides {
+		img := strings.TrimSpace(sl.ImageUrl)
+		if !isSafeLocalImagePath(img) {
+			return out, errors.New("invalid hero slide image_url")
+		}
+		headerTitle := strings.TrimSpace(sl.HeaderTitle)
+		if headerTitle == "" {
+			headerTitle = "LOOKBOOK ARCHIVE"
+		}
+		if utf8.RuneCountInString(headerTitle) > 80 {
+			return out, errors.New("hero slide header_title is too long")
+		}
+		headerBadge := strings.TrimSpace(sl.HeaderBadge)
+		if utf8.RuneCountInString(headerBadge) > 40 {
+			return out, errors.New("hero slide header_badge is too long")
+		}
+		if len(sl.Pins) > 5 {
+			return out, errors.New("at most 5 pins per slide are allowed")
+		}
+		slideID := strings.TrimSpace(sl.ID)
+		if slideID == "" {
+			slideID = "slide-" + string(rune('1'+sIdx))
+		}
+		cleanedPins := make([]HeroPin, 0, len(sl.Pins))
+		for pIdx, p := range sl.Pins {
+			shortTab := strings.TrimSpace(p.ShortTab)
+			label := strings.TrimSpace(p.Label)
+			if shortTab == "" && label == "" {
+				continue
+			}
+			if shortTab == "" {
+				shortTab = label
+			}
+			if label == "" {
+				label = shortTab
+			}
+			loupeTag := strings.TrimSpace(p.LoupeTag)
+			detail := strings.TrimSpace(p.Detail)
+			if utf8.RuneCountInString(shortTab) > 30 ||
+				utf8.RuneCountInString(label) > 80 ||
+				utf8.RuneCountInString(loupeTag) > 40 ||
+				utf8.RuneCountInString(detail) > 260 {
+				return out, errors.New("hero pin text is too long")
+			}
+			pinID := strings.TrimSpace(p.ID)
+			if pinID == "" {
+				pinID = slideID + "-pin-" + string(rune('1'+pIdx))
+			}
+			cleanedPins = append(cleanedPins, HeroPin{
+				ID:       pinID,
+				ShortTab: shortTab,
+				Label:    label,
+				LoupeTag: loupeTag,
+				Detail:   detail,
+				X:        clampCoord(p.X),
+				Y:        clampCoord(p.Y),
+			})
+		}
+		cleanedSlides = append(cleanedSlides, HeroSlide{
+			ID:          slideID,
+			ImageUrl:    img,
+			HeaderTitle: headerTitle,
+			HeaderBadge: headerBadge,
+			ShowPins:    sl.ShowPins,
+			Pins:        cleanedPins,
+		})
+	}
+	if len(cleanedSlides) == 0 {
+		cleanedSlides = DefaultHeroSlides(out.HeroImageUrl)
+	} else if out.HeroImageUrl == "" {
+		out.HeroImageUrl = cleanedSlides[0].ImageUrl
+	}
+	slidesBytes, err := json.Marshal(cleanedSlides)
+	if err != nil {
+		return out, errors.New("failed to encode hero_slides")
+	}
+	out.HeroSlidesJson = string(slidesBytes)
+
+	out.ShowAiAssistant = true
+	if in.ShowAiAssistant != nil {
+		out.ShowAiAssistant = *in.ShowAiAssistant
+	}
+	notes := strings.TrimSpace(in.AiBusinessNotes)
+	if utf8.RuneCountInString(notes) > 2000 {
+		return out, errors.New("ai_business_notes is too long")
+	}
+	out.AiBusinessNotes = notes
+
 	return out, nil
 }
 
@@ -650,6 +842,19 @@ func toResponse(row sqlcgen.SiteSetting) Response {
 	}
 	if len(lensOpts) == 0 {
 		lensOpts = DefaultLensOptions()
+	}
+	var slides []HeroSlide
+	if row.HeroSlidesJson != "" {
+		_ = json.Unmarshal([]byte(row.HeroSlidesJson), &slides)
+	}
+	if len(slides) == 0 {
+		slides = DefaultHeroSlides(row.HeroImageUrl)
+	} else {
+		for idx := range slides {
+			if slides[idx].Pins == nil {
+				slides[idx].Pins = []HeroPin{}
+			}
+		}
 	}
 
 	return Response{
@@ -706,6 +911,10 @@ func toResponse(row sqlcgen.SiteSetting) Response {
 		LensGuideHeading:     row.LensGuideHeading,
 		LensGuideSubtitle:    row.LensGuideSubtitle,
 		LensOptions:          lensOpts,
+		ShowVirtualTryOn:     row.ShowVirtualTryOn,
+		HeroSlides:           slides,
+		ShowAiAssistant:      row.ShowAiAssistant,
+		AiBusinessNotes:      row.AiBusinessNotes,
 		UpdatedAt:            row.UpdatedAt.Time.UTC(),
 	}
 }

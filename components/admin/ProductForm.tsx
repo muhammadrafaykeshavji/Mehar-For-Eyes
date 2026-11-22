@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { revalidateCatalog } from "@/app/admin/actions";
 import { ProductImage } from "@/components/ProductImage";
+import { ProductModelPanel } from "@/components/admin/ProductModelPanel";
 import { resizeImageToWebP } from "@/lib/client-image";
 import type { Product, ProductImageItem } from "@/lib/products";
 
@@ -515,6 +516,13 @@ export function ProductForm({ initialProduct }: ProductFormProps) {
             </div>
           ) : null}
         </section>
+
+        {isEdit && initialProduct ? (
+          <ProductModelPanel
+            productId={initialProduct.id}
+            hasPhotos={savedImages.length > 0}
+          />
+        ) : null}
 
         {/* Product fields */}
         <div>

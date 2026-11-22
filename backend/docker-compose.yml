@@ -30,8 +30,20 @@ services:
       # localhost is treated as a secure context by browsers; set to "true" behind HTTPS in prod.
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # AI 3D model generation for the virtual try-on ("off" disables it).
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-huggingface}
+      HF_SPACE_URL: ${HF_SPACE_URL:-https://trellis-community-trellis.hf.space}
+      HF_TOKEN: ${HF_TOKEN:-}
+      PUBLIC_DIR: /data/public
+      # Optional AI Optical Stylist API keys
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
     volumes:
       - uploads:/data/uploads
+      - ../public:/data/public:ro
     ports:
       - "127.0.0.1:8080:8080"
 

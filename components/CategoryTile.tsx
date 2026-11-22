@@ -21,7 +21,7 @@ export function CategoryTile({
   return (
     <Link
       href={href}
-      className="group relative block overflow-hidden border border-foreground/15 bg-surface transition-all duration-500 hover:-translate-y-1 hover:border-accent"
+      className="group relative block overflow-hidden border border-foreground/15 bg-surface transition-all duration-300 hover:border-accent hover:shadow-[0_18px_36px_rgba(21,24,30,0.12)]"
       style={{ borderRadius: "var(--radius-card)" }}
     >
       <div className="flex items-center justify-between border-b border-foreground/10 px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-foreground/55 uppercase">
@@ -29,7 +29,7 @@ export function CategoryTile({
         <span>EXPLORE ↗</span>
       </div>
 
-      <div className="relative aspect-[4/4.6] overflow-hidden bg-background">
+      <div className="relative aspect-[4/3.2] overflow-hidden bg-background">
         <ProductImage
           src={image}
           alt={
@@ -39,11 +39,11 @@ export function CategoryTile({
           }
           fill
           sizes="(max-width: 640px) 50vw, 25vw"
-          className="object-cover transition-transform duration-700 group-hover:scale-110"
+          className="object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
 
-        <div className="absolute inset-x-0 bottom-0 p-5 text-white">
+        <div className="absolute inset-x-0 bottom-0 p-4 text-white">
           <p className="font-mono text-[10px] tracking-[0.2em] text-white/65 uppercase">
             {product ? product.brand : "CURATED ARCHIVE"}
           </p>

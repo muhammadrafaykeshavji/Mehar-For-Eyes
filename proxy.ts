@@ -20,6 +20,9 @@ export async function proxy(request: NextRequest) {
   // Chromium blocks third-party HTTP cookies. Let AdminShell verify the session
   // on the client via /api/admin/me using the X-Admin-Session header fallback.
   if (!sessionCookie) {
+    if (!isLoginPage && process.env.NODE_ENV === "production") {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
     return NextResponse.next();
   }
 

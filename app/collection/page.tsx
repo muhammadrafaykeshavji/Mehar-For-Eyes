@@ -33,9 +33,10 @@ async function CollectionResults({
 }: CollectionPageProps) {
   const params = (await searchParams) as CollectionSearchParams;
   const filters = filtersFromSearchParams(params);
-  const [products, options] = await Promise.all([
+  const [products, options, settings] = await Promise.all([
     getProducts(filters),
     getFilterOptions(),
+    getSiteSettings(),
   ]);
 
   const count = products.length;
@@ -68,7 +69,9 @@ async function CollectionResults({
               ARCHIVE INDEX // {countLabel}
             </p>
             <span className="rounded-full bg-[#15181E] px-3 py-1 font-mono text-[10px] tracking-widest text-[#99CEFF] uppercase">
-              VIRTUAL TRY-ON &amp; DUAL ZOOM READY
+              {settings.showVirtualTryOn
+                ? "VIRTUAL TRY-ON & DUAL ZOOM READY"
+                : "2.6× OPTICAL LOUPE & DUAL ZOOM READY"}
             </span>
           </div>
 
@@ -95,6 +98,8 @@ async function CollectionResults({
                   <CollectionProductCard
                     product={product}
                     priority={index < 4}
+                    whatsappNumber={settings.whatsappNumber}
+                    shopName={settings.shopName}
                   />
                 </li>
               ))}

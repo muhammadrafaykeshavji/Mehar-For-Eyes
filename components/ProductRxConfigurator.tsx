@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { defaultLensOptions, type LensOption } from "@/lib/settings-types";
 import { tryBuildWhatsAppLink } from "@/lib/whatsapp";
 
 interface ProductRxConfiguratorProps {
@@ -10,45 +11,29 @@ interface ProductRxConfiguratorProps {
   inStock: boolean;
   whatsappNumber: string;
   shopName: string;
+  lensOptions?: LensOption[];
 }
 
-const LENS_PACKAGES = [
-  {
-    id: "frame_only",
-    title: "Frame Only (Demo Lenses)",
-    badge: "Base Chassis",
-    desc: "Shipped with factory demo lenses or ready for your local optician.",
-    addonPrice: 0,
-  },
-  {
-    id: "blue_cut",
-    title: "Sapphire Digital Blue-Cut + Anti-Glare",
-    badge: "Most Popular",
-    desc: "Zero-power or Single-Vision Rx with 415–455nm screen filter & UV400.",
-    addonPrice: 2500,
-  },
-  {
-    id: "photochromic",
-    title: "Photochromic (Sun-Reactive Transitions®)",
-    badge: "Indoor + Outdoor",
-    desc: "Clear indoors and automatically darkens into sunglasses in sunlight.",
-    addonPrice: 4500,
-  },
-  {
-    id: "hi_index",
-    title: "1.67 Hi-Index Ultra-Thin Aspheric",
-    badge: "Strong Rx",
-    desc: "Up to 40% thinner & lighter lenses for higher prescriptions.",
-    addonPrice: 5500,
-  },
-  {
-    id: "progressive",
-    title: "Digital Freeform Progressive Multifocal",
-    badge: "Distance + Near",
-    desc: "Seamless distance, intermediate & reading zones with zero dividing line.",
-    addonPrice: 8500,
-  },
-] as const;
+type SelectablePackage = {
+  id: string;
+  title: string;
+  badge: string;
+  desc: string;
+  addonPrice: number | null;
+  priceLabel: string;
+};
+
+function parseLensAddonPrice(priceHint: string): number | null {
+  const normalized = priceHint.trim();
+  if (!normalized) return null;
+  if (/\b(included|free)\b/i.test(normalized)) {
+    return 0;
+  }
+  const match = normalized.replace(/,/g, "").match(/(\d+)/);
+  if (!match) return null;
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
 
 export function ProductRxConfigurator({
   productName,
@@ -57,18 +42,56 @@ export function ProductRxConfigurator({
   inStock,
   whatsappNumber,
   shopName,
+  lensOptions,
 }: ProductRxConfiguratorProps) {
-  const [selectedId, setSelectedId] = useState<string>("blue_cut");
+  const sourceOptions =
+    lensOptions && lensOptions.length > 0 ? lensOptions : defaultLensOptions;
+
+  const packages: SelectablePackage[] = [
+    {
+      id: "frame_only",
+      title: "Frame Only (Demo Lenses)",
+      badge: "Base Chassis",
+      desc: "Shipped with factory demo lenses or ready for your local optician.",
+      addonPrice: 0,
+      priceLabel: "Included",
+    },
+    ...sourceOptions.map((opt, idx) => {
+      const addonPrice = parseLensAddonPrice(opt.priceHint);
+      const priceLabel =
+        addonPrice === 0
+          ? "Included"
+          : addonPrice !== null
+            ? `+Rs ${addonPrice.toLocaleString()}`
+            : opt.priceHint.trim() || "Quote on WhatsApp";
+      return {
+        id: `lens-${idx}`,
+        title: opt.title,
+        badge: opt.badge,
+        desc: opt.description,
+        addonPrice,
+        priceLabel,
+      };
+    }),
+  ];
+
+  const [selectedId, setSelectedId] = useState<string>(() =>
+    sourceOptions.length > 0 ? "lens-0" : "frame_only",
+  );
 
   const activePkg =
-    LENS_PACKAGES.find((p) => p.id === selectedId) ?? LENS_PACKAGES[0];
+    packages.find((p) => p.id === selectedId) ?? packages[0];
   const totalPrice =
-    basePrice !== null ? basePrice + activePkg.addonPrice : null;
+    basePrice !== null && activePkg.addonPrice !== null
+      ? basePrice + activePkg.addonPrice
+      : null;
 
   const message =
     totalPrice !== null
       ? `Hi ${shopName} — I'd like to order *${productName}* (${brand}) with *${activePkg.title}* (Estimated Total: PKR ${totalPrice.toLocaleString()}).`
-      : `Hi ${shopName} — I'd like to inquire about *${productName}* (${brand}) with *${activePkg.title}*.`;
+      : basePrice !== null
+        ? `Hi ${shopName} — I'd like to order *${productName}* (${brand}) (Frame PKR ${basePrice.toLocaleString()}) with *${activePkg.title}* (${activePkg.priceLabel}).`
+        : `Hi ${shopName} — I'd like to inquire about *${productName}* (${brand}) with *${activePkg.title}*.`;
 
   const whatsappHref = tryBuildWhatsAppLink(message, whatsappNumber);
 
@@ -89,8 +112,8 @@ export function ProductRxConfigurator({
       </div>
 
       <div className="mt-3.5 space-y-2">
-        {LENS_PACKAGES.map((pkg) => {
-          const active = pkg.id === selectedId;
+        {packages.map((pkg) => {
+          const active = pkg.id === activePkg.id;
           return (
             <button
               key={pkg.id}
@@ -107,18 +130,18 @@ export function ProductRxConfigurator({
                   <span className="font-display text-xs sm:text-sm font-bold text-foreground">
                     {pkg.title}
                   </span>
-                  <span className="rounded-full bg-[#D8ECFF] px-2 py-0.5 font-mono text-[8.5px] sm:text-[9px] font-bold text-[#2B6CB0] uppercase">
-                    {pkg.badge}
-                  </span>
+                  {pkg.badge ? (
+                    <span className="rounded-full bg-[#D8ECFF] px-2 py-0.5 font-mono text-[8.5px] sm:text-[9px] font-bold text-[#2B6CB0] uppercase">
+                      {pkg.badge}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-0.5 text-[11px] sm:text-[11.5px] text-foreground/65 leading-snug">
                   {pkg.desc}
                 </p>
               </div>
               <span className="shrink-0 font-mono text-xs font-bold text-[#15181E]">
-                {pkg.addonPrice === 0
-                  ? "Included"
-                  : `+Rs ${pkg.addonPrice.toLocaleString()}`}
+                {pkg.priceLabel}
               </span>
             </button>
           );
@@ -134,12 +157,16 @@ export function ProductRxConfigurator({
           <p className="mt-0.5 font-display text-xl sm:text-2xl font-bold text-[#F4F2EC]">
             {totalPrice !== null
               ? `PKR ${totalPrice.toLocaleString()}`
-              : "Price on Inquiry"}
+              : basePrice !== null
+                ? `PKR ${basePrice.toLocaleString()} + Lens`
+                : "Price on Inquiry"}
           </p>
           <p className="font-mono text-[9.5px] sm:text-[10px] text-[#CBD2DC]">
-            {basePrice
+            {basePrice !== null && activePkg.addonPrice !== null
               ? `Frame Rs ${basePrice.toLocaleString()} + Lens Rs ${activePkg.addonPrice.toLocaleString()}`
-              : activePkg.title}
+              : basePrice !== null
+                ? `Frame Rs ${basePrice.toLocaleString()} (${activePkg.priceLabel})`
+                : activePkg.title}
           </p>
         </div>
 

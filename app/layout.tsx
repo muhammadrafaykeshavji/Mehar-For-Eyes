@@ -83,6 +83,8 @@ export default async function RootLayout({
           <WhatsAppFloat
             whatsappNumber={settings.whatsappNumber}
             shopName={settings.shopName}
+            showVirtualTryOn={settings.showVirtualTryOn}
+            showAiAssistant={settings.showAiAssistant}
           />
         </Suspense>
       </body>

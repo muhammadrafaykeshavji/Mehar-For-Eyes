@@ -99,7 +99,7 @@ export default async function AboutPage() {
       <section id="visit" className="bg-[#DCE2EC]/90 backdrop-blur-[2px]">
         <FadeIn className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
           <p className="font-mono text-[10.5px] font-semibold tracking-[0.22em] text-accent uppercase">
-            [04 // LAHORE STUDIO LOCATION]
+            [04 {"//"} {settings.addressCity.toUpperCase()} STUDIO LOCATION]
           </p>
           <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-foreground sm:text-4xl">
             {settings.visitHeading}

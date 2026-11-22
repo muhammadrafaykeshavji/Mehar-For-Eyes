@@ -10,7 +10,7 @@ export function AnnouncementBar({ settings }: { settings: SiteSettings }) {
     "BESPOKE IN-HOUSE LENS EDGING",
     "JAPANESE BETA-TITANIUM & MAZZUCCHELLI ACETATE",
     "1.67 SAPPHIRE AR & DIGITAL BLUE-CUT OPTICS",
-    "DIRECT WHATSAPP RX CONSULTATION · LAHORE FLAGSHIP",
+    `DIRECT WHATSAPP RX CONSULTATION · ${settings.addressCity.toUpperCase()} FLAGSHIP`,
   ];
 
   return (

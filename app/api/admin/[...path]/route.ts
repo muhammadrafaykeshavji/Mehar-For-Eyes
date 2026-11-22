@@ -12,6 +12,19 @@ function extractTokenFromSetCookie(setCookieHeader: string | null): string | nul
   return match?.[1] ? match[1] : null;
 }
 
+const isDev = process.env.NODE_ENV !== "production";
+
+function getAllowedOrigins(request: NextRequest): string[] {
+  const candidates = [
+    request.nextUrl.origin,
+    process.env.NEXT_PUBLIC_SITE_URL ?? "",
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "",
+  ];
+  return candidates
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+}
+
 async function handleAdminProxy(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -20,18 +33,38 @@ async function handleAdminProxy(
   const subPath = path.join("/");
   const targetUrl = `${apiOrigin}/api/admin/${subPath}${request.nextUrl.search}`;
 
+  const method = request.method.toUpperCase();
+  const isMutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+
+  if (isMutating) {
+    const reqOrigin = (request.headers.get("origin") ?? "")
+      .trim()
+      .replace(/\/$/, "");
+    const allowedOrigins = getAllowedOrigins(request);
+    if (!reqOrigin || !allowedOrigins.includes(reqOrigin)) {
+      return NextResponse.json({ error: "forbidden origin" }, { status: 403 });
+    }
+  }
+
   const headers = new Headers();
   const contentType = request.headers.get("content-type");
   if (contentType) {
     headers.set("content-type", contentType);
   }
 
-  // Always forward the canonical origin expected by the Go backend CSRF check
-  headers.set("origin", "http://localhost:3000");
+  // Forward the canonical origin expected by the Go backend CSRF check
+  const canonicalOrigin = (
+    process.env.API_ALLOW_ORIGIN ??
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    request.nextUrl.origin
+  ).replace(/\/$/, "");
+  headers.set("origin", canonicalOrigin);
 
-  // Support both standard HTTP-only cookies and IDE built-in browser token header
+  // Support HTTP-only cookies in all environments; allow X-Admin-Session header fallback in dev only
   const cookieSingle = request.cookies.get("admin_session")?.value;
-  const headerToken = request.headers.get("x-admin-session")?.trim();
+  const headerToken = isDev
+    ? request.headers.get("x-admin-session")?.trim()
+    : undefined;
   const activeToken = cookieSingle || headerToken;
 
   if (activeToken) {
@@ -43,7 +76,6 @@ async function handleAdminProxy(
     }
   }
 
-  const method = request.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD";
   const bodyBuffer = hasBody ? await request.arrayBuffer() : undefined;
 
@@ -58,8 +90,8 @@ async function handleAdminProxy(
     const responseText = await upstreamRes.text();
     const setCookie = upstreamRes.headers.get("set-cookie");
 
-    // On login success, also return the session token in JSON so IDE webview iframes work
-    if (subPath === "login" && upstreamRes.ok) {
+    // In dev only, also return the session token in JSON so IDE webview iframes work
+    if (isDev && subPath === "login" && upstreamRes.ok) {
       const token = extractTokenFromSetCookie(setCookie);
       const res = NextResponse.json(
         { status: "ok", token: token ?? "" },

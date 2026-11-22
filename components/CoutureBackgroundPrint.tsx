@@ -272,7 +272,7 @@ function drawEditorialNewsprint(
   ctx.strokeStyle = "rgba(21, 24, 30, 0.08)";
   ctx.lineWidth = 1.4;
   for (let y = 180; y < h + 200; y += 260) {
-    ctx.strokeText("MEHAR OPTIQUE · ATELIER LAHORE", -40, y);
+    ctx.strokeText("MEHAR FOR EYES · HAUTE OPTIQUE", -40, y);
   }
   ctx.restore();
 }

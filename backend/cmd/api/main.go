@@ -11,11 +11,13 @@ import (
 	"time"
 
 	"mehar/backend/internal/auth"
+	"mehar/backend/internal/chat"
 	"mehar/backend/internal/config"
 	"mehar/backend/internal/db"
 	"mehar/backend/internal/db/sqlcgen"
 	apihttp "mehar/backend/internal/http"
 	"mehar/backend/internal/images"
+	"mehar/backend/internal/models3d"
 	"mehar/backend/internal/products"
 	"mehar/backend/internal/settings"
 )
@@ -75,9 +77,24 @@ func run(log *slog.Logger) error {
 	prodSvc := products.NewService(queries, imgSvc.RemoveProductDir)
 	settingsSvc := settings.NewService(queries)
 
+	var modelProvider models3d.Provider
+	if cfg.ModelProvider == "huggingface" {
+		modelProvider = models3d.NewHuggingFace(cfg.HFSpaceURL, cfg.HFToken)
+	}
+	modelsSvc := models3d.NewService(pool, cfg.UploadDir, cfg.PublicDir, modelProvider, log)
+	modelsSvc.RecoverStale(ctx)
+
+	var chatProvider chat.Provider
+	if cfg.GeminiAPIKey != "" {
+		chatProvider = chat.NewGeminiProvider(cfg.GeminiAPIKey, cfg.GeminiModel)
+	} else if cfg.AIAPIKey != "" && cfg.AIBaseURL != "" && cfg.AIModel != "" {
+		chatProvider = chat.NewOpenAICompatProvider(cfg.AIBaseURL, cfg.AIAPIKey, cfg.AIModel)
+	}
+	chatSvc := chat.NewService(pool, chatProvider, cfg.TrustProxy, log)
+
 	srv := &nethttp.Server{
 		Addr:         cfg.Addr,
-		Handler:      apihttp.NewRouter(pool, authSvc, prodSvc, imgSvc, settingsSvc, cfg.UploadDir),
+		Handler:      apihttp.NewRouter(pool, authSvc, prodSvc, imgSvc, settingsSvc, modelsSvc, chatSvc, cfg.UploadDir),
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
 	}

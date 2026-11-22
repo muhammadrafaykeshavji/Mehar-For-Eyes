@@ -12,17 +12,21 @@ import { VirtualTryOnModal } from "@/components/VirtualTryOnModal";
 type ProductGalleryProps = {
   images: string[];
   productName: string;
+  productSlug?: string;
   brand: string;
   frameShape?: string;
   price?: number | null;
+  showTryOn?: boolean;
 };
 
 export function ProductGallery({
   images,
   productName,
+  productSlug,
   brand,
   frameShape = "Optical",
   price = null,
+  showTryOn = false,
 }: ProductGalleryProps) {
   const [index, setIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
@@ -170,13 +174,15 @@ export function ProductGallery({
             🔍 {magnifierEnabled ? "Loupe: ON" : "Loupe: OFF"}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setTryOnOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#5AA2E6] bg-[#15181E] px-3 py-1 sm:px-3.5 sm:py-1.5 font-mono text-[9.5px] sm:text-[10px] font-bold tracking-wider text-[#99CEFF] uppercase shadow-sm transition hover:bg-[#2B6CB0] hover:text-white"
-          >
-            <span>🪞 Try On Face</span>
-          </button>
+          {showTryOn ? (
+            <button
+              type="button"
+              onClick={() => setTryOnOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#5AA2E6] bg-[#15181E] px-3 py-1 sm:px-3.5 sm:py-1.5 font-mono text-[9.5px] sm:text-[10px] font-bold tracking-wider text-[#99CEFF] uppercase shadow-sm transition hover:bg-[#2B6CB0] hover:text-white"
+            >
+              <span>🪞 Try On Face</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -249,13 +255,15 @@ export function ProductGallery({
               : "Hover for 2.6× Loupe · Or use + / − Zoom"}
           </span>
 
-          <button
-            type="button"
-            onClick={() => setTryOnOpen(true)}
-            className="rounded-full border border-[#5AA2E6] bg-[#15181E]/95 px-3.5 py-1.5 text-center font-mono text-[9.5px] sm:text-[10px] font-bold tracking-widest text-[#99CEFF] uppercase shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-[#2B6CB0] hover:text-white"
-          >
-            🪞 Try Frame On Your Face →
-          </button>
+          {showTryOn ? (
+            <button
+              type="button"
+              onClick={() => setTryOnOpen(true)}
+              className="rounded-full border border-[#5AA2E6] bg-[#15181E]/95 px-3.5 py-1.5 text-center font-mono text-[9.5px] sm:text-[10px] font-bold tracking-widest text-[#99CEFF] uppercase shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-[#2B6CB0] hover:text-white"
+            >
+              🪞 Try Frame On Your Face →
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -292,15 +300,18 @@ export function ProductGallery({
       ) : null}
 
       {/* Virtual Face Try-On Studio Modal */}
-      <VirtualTryOnModal
-        open={tryOnOpen}
-        onClose={() => setTryOnOpen(false)}
-        productName={productName}
-        brand={brand}
-        frameShape={frameShape}
-        frameImage={active}
-        price={price}
-      />
+      {showTryOn ? (
+        <VirtualTryOnModal
+          open={tryOnOpen}
+          onClose={() => setTryOnOpen(false)}
+          productName={productName}
+          productSlug={productSlug}
+          brand={brand}
+          frameShape={frameShape}
+          frameImage={active}
+          price={price}
+        />
+      ) : null}
     </div>
   );
 }

@@ -303,8 +303,11 @@ export default async function HomePage() {
                 aria-label="Shop location note"
               >
                 <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.2em] text-accent uppercase">
-                  <span>COORDINATES // 31.5204° N, 74.3587° E</span>
-                  <span>LAHORE, PK</span>
+                  <span>STUDIO LOCATION // {settings.shopName.toUpperCase()}</span>
+                  <span>
+                    {settings.addressCity.toUpperCase()},{" "}
+                    {settings.addressCountry.toUpperCase()}
+                  </span>
                 </div>
                 <div className="my-auto max-w-lg">
                   <p className="font-display text-2xl leading-snug text-foreground sm:text-3xl">

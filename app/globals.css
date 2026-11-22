@@ -143,3 +143,22 @@ body::before {
   background-size: 200% 100%;
   animation: glacier-shimmer 1.8s ease-in-out infinite;
 }
+
+@media print {
+  body::before {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

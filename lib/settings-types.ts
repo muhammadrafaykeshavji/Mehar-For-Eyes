@@ -23,6 +23,25 @@ export interface LensOption {
   priceHint: string;
 }
 
+export interface HeroPin {
+  id: string;
+  shortTab: string;
+  label: string;
+  loupeTag: string;
+  detail: string;
+  x: number;
+  y: number;
+}
+
+export interface HeroSlide {
+  id: string;
+  imageUrl: string;
+  headerTitle: string;
+  headerBadge: string;
+  showPins: boolean;
+  pins: HeroPin[];
+}
+
 export interface SiteSettings {
   shopName: string;
   tagline: string;
@@ -79,7 +98,30 @@ export interface SiteSettings {
   lensGuideHeading: string;
   lensGuideSubtitle: string;
   lensOptions: LensOption[];
+  showVirtualTryOn: boolean;
+  heroSlides: HeroSlide[];
+  showAiAssistant: boolean;
+  aiBusinessNotes: string;
   updatedAt?: string;
+}
+
+export interface ApiHeroPinPayload {
+  id: string;
+  short_tab: string;
+  label: string;
+  loupe_tag: string;
+  detail: string;
+  x: number;
+  y: number;
+}
+
+export interface ApiHeroSlidePayload {
+  id: string;
+  image_url: string;
+  header_title: string;
+  header_badge: string;
+  show_pins: boolean;
+  pins: ApiHeroPinPayload[];
 }
 
 export interface ApiLensOptionPayload {
@@ -143,6 +185,10 @@ export interface ApiSiteSettingsPayload {
   lens_guide_heading?: string;
   lens_guide_subtitle?: string;
   lens_options?: ApiLensOptionPayload[];
+  show_virtual_try_on?: boolean;
+  hero_slides?: ApiHeroSlidePayload[];
+  show_ai_assistant?: boolean;
+  ai_business_notes?: string;
   updated_at?: string;
 }
 
@@ -238,6 +284,48 @@ export const defaultLensOptions: LensOption[] = [
   },
 ];
 
+export const defaultHeroSlides: HeroSlide[] = [
+  {
+    id: "slide-1",
+    imageUrl: "/images/editorial/hero-campaign.jpg",
+    headerTitle: "LOOKBOOK ARCHIVE // SERIES 04",
+    headerBadge: "SAPPHIRE AR",
+    showPins: true,
+    pins: [
+      {
+        id: "bridge",
+        shortTab: "Bridge",
+        label: "24K Filigree Bridge",
+        loupeTag: "BRIDGE // TI-6AL-4V",
+        detail:
+          "Japanese Beta-Titanium nose bridge engineered for zero-pinch weight distribution.",
+        x: 46,
+        y: 41,
+      },
+      {
+        id: "lens",
+        shortTab: "Sapphire Lens",
+        label: "Sapphire AR Blue-Cut",
+        loupeTag: "GLACIER AR // +2.00D",
+        detail:
+          "Multi-layer anti-reflective glacier optical coating filtering 415–455nm digital blue light.",
+        x: 36,
+        y: 44,
+      },
+      {
+        id: "temple",
+        shortTab: "Temple Acetate",
+        label: "Mazzucchelli Acetate",
+        loupeTag: "TEMPLE // 8MM ACETATE",
+        detail:
+          "Hand-tumbled Italian cellulose acetate cured for 12 weeks for deep architectural luster.",
+        x: 58,
+        y: 39,
+      },
+    ],
+  },
+];
+
 export const defaultSiteSettings: SiteSettings = {
   shopName: "Mehar for Eyes",
   tagline: "Precision Prescription Optics & Hand-Picked Frames",
@@ -246,8 +334,8 @@ export const defaultSiteSettings: SiteSettings = {
   whatsappNumber: envWhatsapp,
   phoneNumber: envWhatsapp,
   addressStreet: "Main Commercial Area",
-  addressCity: "Lahore",
-  addressRegion: "Punjab",
+  addressCity: "Karachi",
+  addressRegion: "Sindh",
   addressCountry: "PK",
   openingHours: "Mon–Sat, 11:00 AM – 9:00 PM",
   mapEmbedUrl: "",
@@ -299,7 +387,7 @@ export const defaultSiteSettings: SiteSettings = {
   textColor: "#15181E",
   accentColor: "#2B6CB0",
   heroImageUrl: "/images/editorial/hero-campaign.jpg",
-  heroBadge: "HAUTE OPTIQUE // LAHORE ATELIER",
+  heroBadge: "HAUTE OPTIQUE // KARACHI ATELIER",
   bgPrint: "toile",
   printIntensity: 1.05,
   announcementEnabled: true,
@@ -314,6 +402,10 @@ export const defaultSiteSettings: SiteSettings = {
   lensGuideSubtitle:
     "Every frame can be fitted with zero-power blue-cut or your exact prescription in our optical lab.",
   lensOptions: defaultLensOptions,
+  showVirtualTryOn: false,
+  heroSlides: defaultHeroSlides,
+  showAiAssistant: true,
+  aiBusinessNotes: "",
 };
 
 export function resolveActiveThemeColors(s: SiteSettings): {
@@ -485,6 +577,40 @@ export function mapApiToSiteSettings(raw: ApiSiteSettingsPayload): SiteSettings 
     lensGuideSubtitle:
       raw.lens_guide_subtitle || defaultSiteSettings.lensGuideSubtitle,
     lensOptions: lensOpts,
+    showVirtualTryOn:
+      raw.show_virtual_try_on ?? defaultSiteSettings.showVirtualTryOn,
+    heroSlides:
+      Array.isArray(raw.hero_slides) && raw.hero_slides.length > 0
+        ? raw.hero_slides.map((sl, sIdx) => ({
+            id: sl.id || `slide-${sIdx + 1}`,
+            imageUrl:
+              sl.image_url ||
+              raw.hero_image_url ||
+              defaultHeroSlides[0].imageUrl,
+            headerTitle: sl.header_title || "LOOKBOOK ARCHIVE",
+            headerBadge: sl.header_badge ?? "",
+            showPins: sl.show_pins ?? false,
+            pins: Array.isArray(sl.pins)
+              ? sl.pins.map((p, pIdx) => ({
+                  id: p.id || `pin-${pIdx + 1}`,
+                  shortTab: p.short_tab || p.label || "",
+                  label: p.label || p.short_tab || "",
+                  loupeTag: p.loupe_tag || "",
+                  detail: p.detail || "",
+                  x: typeof p.x === "number" ? p.x : 50,
+                  y: typeof p.y === "number" ? p.y : 50,
+                }))
+              : [],
+          }))
+        : [
+            {
+              ...defaultHeroSlides[0],
+              imageUrl: raw.hero_image_url || defaultHeroSlides[0].imageUrl,
+            },
+          ],
+    showAiAssistant:
+      raw.show_ai_assistant ?? defaultSiteSettings.showAiAssistant,
+    aiBusinessNotes: raw.ai_business_notes ?? "",
     updatedAt: raw.updated_at,
   };
 }
@@ -498,11 +624,13 @@ export function mapSiteSettingsToApi(s: SiteSettings): ApiSiteSettingsPayload {
     s.printIntensity ?? 1.05
   ).toFixed(2)}`;
 
-  // Go backend validates hero_image_url to be empty or start with /uploads/ or /placeholders/
+  // Go backend validates hero_image_url to be empty or start with /uploads/, /images/, or /placeholders/
+  const firstSlideImg = s.heroSlides?.[0]?.imageUrl || s.heroImageUrl;
   const safeHeroImageUrl =
-    s.heroImageUrl.startsWith("/uploads/") ||
-    s.heroImageUrl.startsWith("/placeholders/")
-      ? s.heroImageUrl
+    firstSlideImg.startsWith("/uploads/") ||
+    firstSlideImg.startsWith("/images/") ||
+    firstSlideImg.startsWith("/placeholders/")
+      ? firstSlideImg
       : "";
 
   return {
@@ -564,5 +692,26 @@ export function mapSiteSettingsToApi(s: SiteSettings): ApiSiteSettingsPayload {
       description: o.description,
       price_hint: o.priceHint,
     })),
+    show_virtual_try_on: s.showVirtualTryOn,
+    hero_slides: (s.heroSlides.length > 0 ? s.heroSlides : defaultHeroSlides).map(
+      (sl) => ({
+        id: sl.id,
+        image_url: sl.imageUrl,
+        header_title: sl.headerTitle,
+        header_badge: sl.headerBadge,
+        show_pins: sl.showPins,
+        pins: sl.pins.map((p) => ({
+          id: p.id,
+          short_tab: p.shortTab,
+          label: p.label,
+          loupe_tag: p.loupeTag,
+          detail: p.detail,
+          x: p.x,
+          y: p.y,
+        })),
+      }),
+    ),
+    show_ai_assistant: s.showAiAssistant,
+    ai_business_notes: s.aiBusinessNotes,
   };
 }

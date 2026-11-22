@@ -74,7 +74,10 @@ async function ProductDetail({
     { label: "Frame Silhouette", value: product.frameShape },
     { label: "Chassis Material", value: product.material },
     { label: "Colorway", value: product.color },
-    { label: "Caliper Sizing", value: "52 □ 19 — 145 mm" },
+    {
+      label: "Availability",
+      value: product.inStock ? "In Stock" : "Made to Order",
+    },
   ] as const;
 
   return (
@@ -94,9 +97,11 @@ async function ProductDetail({
             <ProductGallery
               images={product.images}
               productName={product.name}
+              productSlug={product.slug}
               brand={product.brand}
               frameShape={product.frameShape}
               price={product.price}
+              showTryOn={settings.showVirtualTryOn}
             />
           </div>
 
@@ -160,6 +165,7 @@ async function ProductDetail({
                 inStock={product.inStock}
                 whatsappNumber={settings.whatsappNumber}
                 shopName={settings.shopName}
+                lensOptions={settings.lensOptions}
               />
             </div>
           </div>
@@ -190,7 +196,11 @@ async function ProductDetail({
             <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((item) => (
                 <li key={item.id}>
-                  <CollectionProductCard product={item} />
+                  <CollectionProductCard
+                    product={item}
+                    whatsappNumber={settings.whatsappNumber}
+                    shopName={settings.shopName}
+                  />
                 </li>
               ))}
             </ul>

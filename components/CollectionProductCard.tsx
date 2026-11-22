@@ -6,16 +6,21 @@ import { tryBuildWhatsAppLink } from "@/lib/whatsapp";
 type CollectionProductCardProps = {
   product: Product;
   priority?: boolean;
+  whatsappNumber?: string;
+  shopName?: string;
 };
 
 export function CollectionProductCard({
   product,
   priority = false,
+  whatsappNumber,
+  shopName = "Mehar for Eyes",
 }: CollectionProductCardProps) {
   const primary = product.images[0] || "/images/products/aviator-gold.jpg";
   const secondary = product.images[1];
   const whatsappHref = tryBuildWhatsAppLink(
-    `Hi Mehar for Eyes — I'm interested in ${product.name}.`,
+    `Hi ${shopName} — I'm interested in ${product.name}.`,
+    whatsappNumber,
   );
 
   return (
@@ -29,7 +34,9 @@ export function CollectionProductCard({
       >
         {/* Top Spec Strip */}
         <div className="flex items-center justify-between border-b border-foreground/10 px-4 py-2.5 font-mono text-[10px] tracking-[0.15em] text-foreground/60 uppercase">
-          <span>52 □ 19 — 145</span>
+          <span className="truncate">
+            {product.gender} {"//"} {product.color}
+          </span>
           <span className="rounded-full bg-[#D8ECFF] px-2.5 py-0.5 font-semibold text-[#2B6CB0]">
             {product.frameShape}
           </span>

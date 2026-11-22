@@ -185,7 +185,7 @@ export function LensGuideSection({ settings }: { settings: SiteSettings }) {
                 </p>
                 <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
                   <span className="font-mono text-[9px] sm:text-[10px] text-white/55 uppercase">
-                    CUSTOM EDGED IN LAHORE STUDIO
+                    CUSTOM EDGED IN {settings.addressCity.toUpperCase()} STUDIO
                   </span>
                   {activeWaLink ? (
                     <a

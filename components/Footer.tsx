@@ -23,7 +23,7 @@ export async function Footer() {
         <div className="grid gap-10 border-b border-white/12 pb-12 sm:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <p className="font-mono text-[10px] tracking-[0.22em] text-[#82C3FF] uppercase">
-              OPTICAL ATELIER // LAHORE FLAGSHIP
+              OPTICAL ATELIER {"//"} {settings.addressCity.toUpperCase()} FLAGSHIP
             </p>
             <p className="mt-3 font-display text-3xl tracking-tight text-[#F4F2EC] sm:text-4xl">
               {settings.shopName}
@@ -90,7 +90,7 @@ export async function Footer() {
           <span>
             © {currentYear} {settings.shopName}. ALL RIGHTS RESERVED.
           </span>
-          <span>PRECISION OPTICS · HAND-FITTED IN LAHORE</span>
+          <span>PRECISION OPTICS · HAND-FITTED IN {settings.addressCity.toUpperCase()}</span>
         </div>
       </div>
     </footer>

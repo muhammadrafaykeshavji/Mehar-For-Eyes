@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  type ChangeEvent,
   type FormEvent,
   Suspense,
   useEffect,
   useState,
 } from "react";
 import { revalidateSettings } from "@/app/admin/actions";
+import { HeroCarouselEditor } from "@/components/admin/HeroCarouselEditor";
 import { COUTURE_PRINTS } from "@/components/CoutureBackgroundPrint";
 import { ProductImage } from "@/components/ProductImage";
 import {
@@ -84,18 +84,28 @@ function AdminSettingsContent() {
   );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploadingHero, setUploadingHero] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
+  const [chatStatus, setChatStatus] = useState<{
+    configured: boolean;
+    provider: string;
+    model: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const res = await fetch("/api/admin/settings", {
-          credentials: "include",
-          cache: "no-store",
-        });
+        const [res, chatStatusRes] = await Promise.all([
+          fetch("/api/admin/settings", {
+            credentials: "include",
+            cache: "no-store",
+          }),
+          fetch("/api/admin/chat/status", {
+            credentials: "include",
+            cache: "no-store",
+          }).catch(() => null),
+        ]);
         if (res.status === 401) {
           router.push("/admin/login");
           return;
@@ -105,10 +115,27 @@ function AdminSettingsContent() {
           return;
         }
         const raw = (await res.json()) as ApiSiteSettingsPayload;
+        let nextChatStatus: {
+          configured: boolean;
+          provider: string;
+          model: string;
+        } | null = null;
+        if (chatStatusRes?.ok) {
+          try {
+            nextChatStatus = (await chatStatusRes.json()) as {
+              configured: boolean;
+              provider: string;
+              model: string;
+            };
+          } catch {
+            nextChatStatus = null;
+          }
+        }
         if (active) {
           const mapped = mapApiToSiteSettings(raw);
           setForm(mapped);
           setOfferText(mapped.offerItems.join("\n"));
+          if (nextChatStatus) setChatStatus(nextChatStatus);
         }
       } catch {
         if (active) setError("Could not reach the server.");
@@ -176,40 +203,6 @@ function AdminSettingsContent() {
     setSavedToast(false);
   }
 
-  async function handleHeroFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingHero(true);
-    setError(null);
-    try {
-      const fd = new FormData();
-      fd.append("image", file);
-      const res = await fetch("/api/admin/site-assets/hero", {
-        method: "POST",
-        credentials: "include",
-        body: fd,
-      });
-      if (res.status === 401) {
-        router.push("/admin/login");
-        return;
-      }
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        setError(data?.error ?? "Could not upload hero banner photo.");
-        return;
-      }
-      const data = (await res.json()) as { url: string };
-      updateField("heroImageUrl", data.url);
-    } catch {
-      setError("Network error while uploading hero image.");
-    } finally {
-      setUploadingHero(false);
-      e.target.value = "";
-    }
-  }
-
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
@@ -263,7 +256,9 @@ function AdminSettingsContent() {
 
   const activeColors = resolveActiveThemeColors(form);
   const previewHeroImg =
-    form.heroImageUrl.trim() || "/images/editorial/hero-campaign.jpg";
+    form.heroSlides?.[0]?.imageUrl ||
+    form.heroImageUrl.trim() ||
+    "/images/editorial/hero-campaign.jpg";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -664,41 +659,19 @@ function AdminSettingsContent() {
             {/* TAB 2: HERO PHOTO & INTERACTIVE OPTICAL WIDGETS */}
             {activeTab === "widgets" ? (
               <div className="space-y-6 rounded-xl border border-foreground/10 bg-surface p-5 sm:p-6">
-                {/* Custom Hero Banner Upload */}
+                {/* Custom Hero Lookbook Carousel & Interactive Pins */}
                 <div>
-                  <h2 className="font-display text-lg text-foreground">
-                    Hero Lookbook / Studio Photo
-                  </h2>
-                  <p className="mt-1 text-xs text-foreground/65">
-                    Upload a dedicated hero photo (automatically optimized to
-                    WebP) or leave blank to showcase your first featured frame.
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90">
-                      <span>
-                        {uploadingHero
-                          ? "Uploading & Optimizing…"
-                          : "Upload Hero Photo"}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handleHeroFileChange}
-                        disabled={uploadingHero}
-                        className="sr-only"
-                      />
-                    </label>
-                    {form.heroImageUrl ? (
-                      <button
-                        type="button"
-                        onClick={() => updateField("heroImageUrl", "")}
-                        className="rounded-lg border border-foreground/20 bg-background px-3 py-2 text-xs text-foreground/75 hover:border-red-500 hover:text-red-400"
-                      >
-                        Use Featured Frame Photo Instead
-                      </button>
-                    ) : null}
-                  </div>
+                  <HeroCarouselEditor
+                    slides={form.heroSlides}
+                    onChange={(next) => {
+                      updateField("heroSlides", next);
+                      if (next[0]?.imageUrl) {
+                        updateField("heroImageUrl", next[0].imageUrl);
+                      }
+                    }}
+                    onError={setError}
+                    onAuthExpired={() => router.push("/admin/login")}
+                  />
 
                   <div className="mt-4">
                     <label className={labelClass}>
@@ -709,7 +682,7 @@ function AdminSettingsContent() {
                         onChange={(e) =>
                           updateField("heroBadge", e.target.value)
                         }
-                        placeholder="IN-HOUSE OPTICAL LAB · LAHORE"
+                        placeholder="IN-HOUSE OPTICAL LAB · KARACHI"
                         className={inputClass}
                       />
                     </label>
@@ -748,6 +721,86 @@ function AdminSettingsContent() {
                         className={inputClass}
                       />
                     </label>
+                  ) : null}
+                </div>
+
+                {/* Virtual Face Try-On & 3D Models */}
+                <div className="border-t border-foreground/10 pt-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <h3 className="font-display text-base text-foreground">
+                        Virtual Face Try-On &amp; 3D Models
+                      </h3>
+                      <p className="text-xs text-foreground/60">
+                        Shows the &ldquo;Try On Face&rdquo; experience on product pages and the AI 3D model generator in Edit Product. Turn off to completely hide the feature across the storefront and product editor.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable Virtual Face Try-On and 3D Models"
+                      checked={form.showVirtualTryOn}
+                      onChange={(e) =>
+                        updateField("showVirtualTryOn", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
+                </div>
+
+                {/* AI Optical Stylist Chatbot */}
+                <div className="border-t border-foreground/10 pt-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display text-base text-foreground">
+                          AI Optical Stylist Chatbot
+                        </h3>
+                        {chatStatus ? (
+                          chatStatus.configured ? (
+                            <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                              AI Live · {chatStatus.provider} ({chatStatus.model})
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                              API Key Needed · add GEMINI_API_KEY in backend/.env (fallback active)
+                            </span>
+                          )
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-foreground/60">
+                        Powers the floating assistant with live catalog recommendations and frame guidance. When turned off, the floating pill opens WhatsApp directly.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable AI Optical Stylist Chatbot"
+                      checked={form.showAiAssistant}
+                      onChange={(e) =>
+                        updateField("showAiAssistant", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
+                  {form.showAiAssistant ? (
+                    <div className="mt-3">
+                      <label className={labelClass} htmlFor="ai-business-notes">
+                        Shop FAQ, Delivery &amp; Return Notes for the AI
+                      </label>
+                      <textarea
+                        id="ai-business-notes"
+                        rows={3}
+                        maxLength={2000}
+                        className={`${inputClass} mt-1 resize-y`}
+                        placeholder="Free delivery over PKR 5,000 in Karachi. 7-day frame exchange."
+                        value={form.aiBusinessNotes}
+                        onChange={(e) =>
+                          updateField("aiBusinessNotes", e.target.value)
+                        }
+                      />
+                      <p className="mt-1 text-[11px] text-foreground/50">
+                        {form.aiBusinessNotes.length}/2000 characters · Included in the AI stylist&rsquo;s context alongside your active catalog and store details.
+                      </p>
+                    </div>
                   ) : null}
                 </div>
 

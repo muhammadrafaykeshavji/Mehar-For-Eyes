@@ -12,7 +12,9 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"mehar/backend/internal/auth"
+	"mehar/backend/internal/chat"
 	"mehar/backend/internal/images"
+	"mehar/backend/internal/models3d"
 	"mehar/backend/internal/products"
 	"mehar/backend/internal/settings"
 )
@@ -27,6 +29,8 @@ func NewRouter(
 	prodSvc *products.Service,
 	imgSvc *images.Service,
 	settingsSvc *settings.Service,
+	modelsSvc *models3d.Service,
+	chatSvc *chat.Service,
 	uploadDir string,
 ) nethttp.Handler {
 	r := chi.NewRouter()
@@ -55,14 +59,16 @@ func NewRouter(
 		})
 	}
 
-	// Public site settings route
+	// Public site settings & AI Optical Stylist chat routes
 	r.Get("/api/settings", settingsSvc.Get)
+	r.Post("/api/chat", chatSvc.Chat)
 
 	// Public product routes
 	r.Route("/api/products", func(r chi.Router) {
 		r.Get("/", prodSvc.List)
 		r.Get("/{slug}", prodSvc.GetBySlug)
 		r.Get("/{slug}/related", prodSvc.Related)
+		r.Get("/{slug}/model", modelsSvc.GetPublic)
 	})
 
 	// Admin routes
@@ -78,6 +84,7 @@ func NewRouter(
 
 			r.Get("/settings", settingsSvc.Get)
 			r.Put("/settings", settingsSvc.Update)
+			r.Get("/chat/status", chatSvc.Status)
 			r.Post("/site-assets/hero", imgSvc.UploadHeroBanner)
 
 			r.Post("/products/seed", prodSvc.SeedSampleCatalog)
@@ -87,6 +94,11 @@ func NewRouter(
 			r.Delete("/products/{id}", prodSvc.Delete)
 			r.Patch("/products/{id}/stock", prodSvc.PatchStock)
 			r.Patch("/products/{id}/featured", prodSvc.PatchFeatured)
+
+			r.Get("/products/{id}/model", modelsSvc.GetAdmin)
+			r.Post("/products/{id}/model", modelsSvc.Generate)
+			r.Patch("/products/{id}/model", modelsSvc.SetYaw)
+			r.Delete("/products/{id}/model", modelsSvc.Delete)
 
 			r.Post("/products/{id}/images", imgSvc.Upload)
 			r.Put("/products/{id}/images", imgSvc.Reorder)

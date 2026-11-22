@@ -26,12 +26,14 @@ interface HeaderNavProps {
   whatsappHref?: string | null;
   telHref?: string | null;
   shopName?: string;
+  city?: string;
 }
 
 export function HeaderNav({
   whatsappHref,
   telHref,
   shopName = "Mehar for Eyes",
+  city = "Karachi",
 }: HeaderNavProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -190,12 +192,12 @@ export function HeaderNav({
                   href={telHref}
                   className="flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 py-3 font-mono text-xs font-semibold tracking-wider text-[#F4F2EC] uppercase transition hover:bg-white/20"
                 >
-                  <span>📞 Call Lahore Flagship Desk</span>
+                  <span>📞 Call {city} Flagship Desk</span>
                 </a>
               ) : null}
 
               <p className="text-center font-mono text-[9px] text-[#9FB1C6] tracking-wider uppercase pt-2">
-                {shopName} · Haute Optique · Lahore, Pakistan
+                {shopName} · Haute Optique · {city}, Pakistan
               </p>
             </div>
           </div>

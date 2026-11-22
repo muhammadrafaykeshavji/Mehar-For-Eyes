@@ -18,7 +18,7 @@ function getApiBaseUrl(): string {
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   "use cache";
-  cacheLife({ revalidate: 60, stale: 60, expire: 3600 });
+  cacheLife({ revalidate: 300, stale: 300, expire: 3600 });
   cacheTag("settings");
 
   try {

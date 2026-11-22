@@ -39,6 +39,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local credentials
+LOCAL_CREDENTIALS.md
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -32,7 +32,7 @@ export async function Header() {
                 {settings.shopName}
               </span>
               <span className="mt-0.5 sm:mt-1 block truncate font-mono text-[8px] sm:text-[9px] font-semibold tracking-[0.2em] text-accent uppercase">
-                HAUTE OPTIQUE · LAHORE
+                HAUTE OPTIQUE · {settings.addressCity.toUpperCase()}
               </span>
             </div>
           </Link>
@@ -44,6 +44,7 @@ export async function Header() {
             whatsappHref={whatsappHref}
             telHref={telHref}
             shopName={settings.shopName}
+            city={settings.addressCity}
           />
         </Suspense>
 
