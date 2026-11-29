@@ -102,6 +102,10 @@ export interface SiteSettings {
   heroSlides: HeroSlide[];
   showAiAssistant: boolean;
   aiBusinessNotes: string;
+  showCustomerPortal: boolean;
+  showOnlineOrdering: boolean;
+  showAppointments: boolean;
+  showWallpaperSwitcher: boolean;
   updatedAt?: string;
 }
 
@@ -128,7 +132,8 @@ export interface ApiLensOptionPayload {
   title: string;
   badge: string;
   description: string;
-  price_hint: string;
+  priceHint?: string;
+  price_hint?: string;
 }
 
 export interface ApiSiteSettingsPayload {
@@ -189,6 +194,10 @@ export interface ApiSiteSettingsPayload {
   hero_slides?: ApiHeroSlidePayload[];
   show_ai_assistant?: boolean;
   ai_business_notes?: string;
+  show_customer_portal?: boolean;
+  show_online_ordering?: boolean;
+  show_appointments?: boolean;
+  show_wallpaper_switcher?: boolean;
   updated_at?: string;
 }
 
@@ -406,6 +415,10 @@ export const defaultSiteSettings: SiteSettings = {
   heroSlides: defaultHeroSlides,
   showAiAssistant: true,
   aiBusinessNotes: "",
+  showCustomerPortal: true,
+  showOnlineOrdering: true,
+  showAppointments: false,
+  showWallpaperSwitcher: false,
 };
 
 export function resolveActiveThemeColors(s: SiteSettings): {
@@ -461,7 +474,7 @@ export function mapApiToSiteSettings(raw: ApiSiteSettingsPayload): SiteSettings 
           title: o.title || "",
           badge: o.badge || "",
           description: o.description || "",
-          priceHint: o.price_hint || "",
+          priceHint: o.priceHint || o.price_hint || "",
         }))
       : defaultLensOptions;
 
@@ -611,6 +624,14 @@ export function mapApiToSiteSettings(raw: ApiSiteSettingsPayload): SiteSettings 
     showAiAssistant:
       raw.show_ai_assistant ?? defaultSiteSettings.showAiAssistant,
     aiBusinessNotes: raw.ai_business_notes ?? "",
+    showCustomerPortal:
+      raw.show_customer_portal ?? defaultSiteSettings.showCustomerPortal,
+    showOnlineOrdering:
+      raw.show_online_ordering ?? defaultSiteSettings.showOnlineOrdering,
+    showAppointments:
+      raw.show_appointments ?? defaultSiteSettings.showAppointments,
+    showWallpaperSwitcher:
+      raw.show_wallpaper_switcher ?? defaultSiteSettings.showWallpaperSwitcher,
     updatedAt: raw.updated_at,
   };
 }
@@ -690,7 +711,7 @@ export function mapSiteSettingsToApi(s: SiteSettings): ApiSiteSettingsPayload {
       title: o.title,
       badge: o.badge,
       description: o.description,
-      price_hint: o.priceHint,
+      priceHint: o.priceHint,
     })),
     show_virtual_try_on: s.showVirtualTryOn,
     hero_slides: (s.heroSlides.length > 0 ? s.heroSlides : defaultHeroSlides).map(
@@ -713,5 +734,9 @@ export function mapSiteSettingsToApi(s: SiteSettings): ApiSiteSettingsPayload {
     ),
     show_ai_assistant: s.showAiAssistant,
     ai_business_notes: s.aiBusinessNotes,
+    show_customer_portal: s.showCustomerPortal,
+    show_online_ordering: s.showOnlineOrdering,
+    show_appointments: s.showAppointments,
+    show_wallpaper_switcher: s.showWallpaperSwitcher,
   };
 }

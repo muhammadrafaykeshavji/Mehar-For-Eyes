@@ -1,0 +1,1287 @@
+package customer
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"mehar/backend/internal/settings"
+)
+
+// --- Wishlist ---
+
+type WishlistItemDTO struct {
+	ProductID  uuid.UUID `json:"productId"`
+	Slug       string    `json:"slug"`
+	Name       string    `json:"name"`
+	Brand      string    `json:"brand"`
+	Category   string    `json:"category"`
+	FrameShape string    `json:"frameShape"`
+	Color      string    `json:"color"`
+	Price      *int32    `json:"price,omitempty"`
+	InStock    bool      `json:"inStock"`
+	Image      string    `json:"image"`
+	SavedAt    time.Time `json:"savedAt"`
+}
+
+func (s *Service) ListWishlist(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	rows, err := s.pool.Query(r.Context(), `
+		SELECT
+			p.id, p.slug, p.name, p.brand, p.category, p.frame_shape, p.color,
+			p.price, p.in_stock,
+			COALESCE((SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC LIMIT 1), '') AS image,
+			w.created_at
+		FROM customer_wishlist w
+		JOIN products p ON p.id = w.product_id
+		WHERE w.customer_id = $1
+		ORDER BY w.created_at DESC
+	`, cust.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load wishlist")
+		return
+	}
+	defer rows.Close()
+
+	items := make([]WishlistItemDTO, 0)
+	productIDs := make([]string, 0)
+	for rows.Next() {
+		var item WishlistItemDTO
+		if err := rows.Scan(
+			&item.ProductID, &item.Slug, &item.Name, &item.Brand,
+			&item.Category, &item.FrameShape, &item.Color,
+			&item.Price, &item.InStock, &item.Image, &item.SavedAt,
+		); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read wishlist")
+			return
+		}
+		items = append(items, item)
+		productIDs = append(productIDs, item.ProductID.String())
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load wishlist")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items":      items,
+		"productIds": productIDs,
+	})
+}
+
+func (s *Service) AddWishlist(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	productID, err := uuid.Parse(chi.URLParam(r, "productId"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid product id")
+		return
+	}
+
+	var exists bool
+	if err := s.pool.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM products WHERE id = $1)`, productID).Scan(&exists); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, "product not found")
+		return
+	}
+
+	if _, err := s.pool.Exec(r.Context(), `
+		INSERT INTO customer_wishlist (customer_id, product_id)
+		VALUES ($1, $2)
+		ON CONFLICT DO NOTHING
+	`, cust.ID, productID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save to wishlist")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "saved"})
+}
+
+func (s *Service) RemoveWishlist(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	productID, err := uuid.Parse(chi.URLParam(r, "productId"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid product id")
+		return
+	}
+
+	if _, err := s.pool.Exec(r.Context(), `
+		DELETE FROM customer_wishlist WHERE customer_id = $1 AND product_id = $2
+	`, cust.ID, productID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove from wishlist")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "removed"})
+}
+
+// --- Prescriptions (Rx Vault) ---
+
+type PrescriptionDTO struct {
+	ID        uuid.UUID `json:"id"`
+	Label     string    `json:"label"`
+	OdSph     string    `json:"odSph"`
+	OdCyl     string    `json:"odCyl"`
+	OdAxis    string    `json:"odAxis"`
+	OdAdd     string    `json:"odAdd"`
+	OsSph     string    `json:"osSph"`
+	OsCyl     string    `json:"osCyl"`
+	OsAxis    string    `json:"osAxis"`
+	OsAdd     string    `json:"osAdd"`
+	PD        string    `json:"pd"`
+	Notes     string    `json:"notes"`
+	IsDefault bool      `json:"isDefault"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+type prescriptionInput struct {
+	Label     string `json:"label"`
+	OdSph     string `json:"odSph"`
+	OdCyl     string `json:"odCyl"`
+	OdAxis    string `json:"odAxis"`
+	OdAdd     string `json:"odAdd"`
+	OsSph     string `json:"osSph"`
+	OsCyl     string `json:"osCyl"`
+	OsAxis    string `json:"osAxis"`
+	OsAdd     string `json:"osAdd"`
+	PD        string `json:"pd"`
+	Notes     string `json:"notes"`
+	IsDefault bool   `json:"isDefault"`
+}
+
+func normalizePrescriptionInput(in *prescriptionInput) error {
+	in.Label = strings.TrimSpace(in.Label)
+	in.OdSph = strings.TrimSpace(in.OdSph)
+	in.OdCyl = strings.TrimSpace(in.OdCyl)
+	in.OdAxis = strings.TrimSpace(in.OdAxis)
+	in.OdAdd = strings.TrimSpace(in.OdAdd)
+	in.OsSph = strings.TrimSpace(in.OsSph)
+	in.OsCyl = strings.TrimSpace(in.OsCyl)
+	in.OsAxis = strings.TrimSpace(in.OsAxis)
+	in.OsAdd = strings.TrimSpace(in.OsAdd)
+	in.PD = strings.TrimSpace(in.PD)
+	in.Notes = strings.TrimSpace(in.Notes)
+
+	if len(in.Label) < 1 || len(in.Label) > 80 {
+		return errors.New("prescription label is required (max 80 characters)")
+	}
+	for _, field := range []string{in.OdSph, in.OdCyl, in.OdAxis, in.OdAdd, in.OsSph, in.OsCyl, in.OsAxis, in.OsAdd, in.PD} {
+		if len(field) > 24 {
+			return errors.New("optical value exceeds max length")
+		}
+	}
+	if len(in.Notes) > 600 {
+		return errors.New("notes must be 600 characters or fewer")
+	}
+	return nil
+}
+
+func (s *Service) ListPrescriptions(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	rows, err := s.pool.Query(r.Context(), `
+		SELECT id, label, od_sph, od_cyl, od_axis, od_add, os_sph, os_cyl, os_axis, os_add, pd, notes, is_default, created_at, updated_at
+		FROM customer_prescriptions
+		WHERE customer_id = $1
+		ORDER BY is_default DESC, created_at DESC
+	`, cust.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load prescriptions")
+		return
+	}
+	defer rows.Close()
+
+	list := make([]PrescriptionDTO, 0)
+	for rows.Next() {
+		var rx PrescriptionDTO
+		if err := rows.Scan(
+			&rx.ID, &rx.Label,
+			&rx.OdSph, &rx.OdCyl, &rx.OdAxis, &rx.OdAdd,
+			&rx.OsSph, &rx.OsCyl, &rx.OsAxis, &rx.OsAdd,
+			&rx.PD, &rx.Notes, &rx.IsDefault, &rx.CreatedAt, &rx.UpdatedAt,
+		); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read prescriptions")
+			return
+		}
+		list = append(list, rx)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"prescriptions": list})
+}
+
+func (s *Service) CreatePrescription(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	var in prescriptionInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := normalizePrescriptionInput(&in); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	if in.IsDefault {
+		if _, err := tx.Exec(r.Context(), `UPDATE customer_prescriptions SET is_default = false WHERE customer_id = $1`, cust.ID); err != nil {
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+	}
+
+	var rx PrescriptionDTO
+	err = tx.QueryRow(r.Context(), `
+		INSERT INTO customer_prescriptions (
+			customer_id, label, od_sph, od_cyl, od_axis, od_add,
+			os_sph, os_cyl, os_axis, os_add, pd, notes, is_default
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+		RETURNING id, label, od_sph, od_cyl, od_axis, od_add, os_sph, os_cyl, os_axis, os_add, pd, notes, is_default, created_at, updated_at
+	`, cust.ID, in.Label, in.OdSph, in.OdCyl, in.OdAxis, in.OdAdd, in.OsSph, in.OsCyl, in.OsAxis, in.OsAdd, in.PD, in.Notes, in.IsDefault).Scan(
+		&rx.ID, &rx.Label,
+		&rx.OdSph, &rx.OdCyl, &rx.OdAxis, &rx.OdAdd,
+		&rx.OsSph, &rx.OsCyl, &rx.OsAxis, &rx.OsAdd,
+		&rx.PD, &rx.Notes, &rx.IsDefault, &rx.CreatedAt, &rx.UpdatedAt,
+	)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save prescription")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save prescription")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, map[string]any{"prescription": rx})
+}
+
+func (s *Service) UpdatePrescription(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	rxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid prescription id")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	var in prescriptionInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := normalizePrescriptionInput(&in); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	if in.IsDefault {
+		if _, err := tx.Exec(r.Context(), `UPDATE customer_prescriptions SET is_default = false WHERE customer_id = $1`, cust.ID); err != nil {
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+	}
+
+	var rx PrescriptionDTO
+	err = tx.QueryRow(r.Context(), `
+		UPDATE customer_prescriptions SET
+			label = $3, od_sph = $4, od_cyl = $5, od_axis = $6, od_add = $7,
+			os_sph = $8, os_cyl = $9, os_axis = $10, os_add = $11,
+			pd = $12, notes = $13, is_default = $14, updated_at = now()
+		WHERE id = $1 AND customer_id = $2
+		RETURNING id, label, od_sph, od_cyl, od_axis, od_add, os_sph, os_cyl, os_axis, os_add, pd, notes, is_default, created_at, updated_at
+	`, rxID, cust.ID, in.Label, in.OdSph, in.OdCyl, in.OdAxis, in.OdAdd, in.OsSph, in.OsCyl, in.OsAxis, in.OsAdd, in.PD, in.Notes, in.IsDefault).Scan(
+		&rx.ID, &rx.Label,
+		&rx.OdSph, &rx.OdCyl, &rx.OdAxis, &rx.OdAdd,
+		&rx.OsSph, &rx.OsCyl, &rx.OsAxis, &rx.OsAdd,
+		&rx.PD, &rx.Notes, &rx.IsDefault, &rx.CreatedAt, &rx.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "prescription not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not update prescription")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not update prescription")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"prescription": rx})
+}
+
+func (s *Service) DeletePrescription(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	rxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid prescription id")
+		return
+	}
+
+	tag, err := s.pool.Exec(r.Context(), `DELETE FROM customer_prescriptions WHERE id = $1 AND customer_id = $2`, rxID, cust.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete prescription")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "prescription not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+// --- Orders ---
+
+var validOrderStatuses = map[string]bool{
+	"pending":   true,
+	"confirmed": true,
+	"in_lab":    true,
+	"ready":     true,
+	"delivered": true,
+	"cancelled": true,
+}
+
+var validPaymentMethods = map[string]bool{
+	"cod":              true,
+	"pay_at_shop":      true,
+	"whatsapp_confirm": true,
+}
+
+type OrderItemDTO struct {
+	ID            uuid.UUID  `json:"id"`
+	ProductID     *uuid.UUID `json:"productId,omitempty"`
+	ProductSlug   string     `json:"productSlug"`
+	ProductName   string     `json:"productName"`
+	ProductBrand  string     `json:"productBrand"`
+	ProductImage  string     `json:"productImage"`
+	LensPackage   string     `json:"lensPackage"`
+	FramePricePKR int        `json:"framePricePkr"`
+	LensPricePKR  int        `json:"lensPricePkr"`
+	UnitPricePKR  int        `json:"unitPricePkr"`
+	Quantity      int        `json:"quantity"`
+}
+
+type OrderDTO struct {
+	ID                   uuid.UUID       `json:"id"`
+	OrderNumber          string          `json:"orderNumber"`
+	CustomerID           *uuid.UUID      `json:"customerId,omitempty"`
+	Status               string          `json:"status"`
+	PaymentMethod        string          `json:"paymentMethod"`
+	CustomerName         string          `json:"customerName"`
+	CustomerPhone        string          `json:"customerPhone"`
+	CustomerEmail        string          `json:"customerEmail"`
+	ShippingAddress      string          `json:"shippingAddress"`
+	ShippingCity         string          `json:"shippingCity"`
+	PrescriptionID       *uuid.UUID      `json:"prescriptionId,omitempty"`
+	PrescriptionSnapshot json.RawMessage `json:"prescriptionSnapshot"`
+	Notes                string          `json:"notes"`
+	AdminNotes           string          `json:"adminNotes"`
+	SubtotalPKR          int             `json:"subtotalPkr"`
+	TotalPKR             int             `json:"totalPkr"`
+	Items                []OrderItemDTO  `json:"items"`
+	CreatedAt            time.Time       `json:"createdAt"`
+	UpdatedAt            time.Time       `json:"updatedAt"`
+}
+
+func generateOrderNumber(now time.Time) string {
+	b := make([]byte, 3)
+	_, _ = rand.Read(b)
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	code := make([]byte, 4)
+	for i := range code {
+		idx := int(b[i%len(b)]^byte(i*17)) % len(alphabet)
+		code[i] = alphabet[idx]
+	}
+	return fmt.Sprintf("MFE-%s-%s", now.UTC().Format("20060102"), string(code))
+}
+
+func (s *Service) fetchOrders(ctx context.Context, whereSQL string, args ...any) ([]OrderDTO, error) {
+	query := fmt.Sprintf(`
+		SELECT id, order_number, customer_id, status, payment_method,
+		       customer_name, customer_phone, customer_email,
+		       shipping_address, shipping_city,
+		       prescription_id, prescription_snapshot,
+		       notes, admin_notes, subtotal_pkr, total_pkr, created_at, updated_at
+		FROM orders
+		%s
+		ORDER BY created_at DESC
+		LIMIT 100
+	`, whereSQL)
+
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	orders := make([]OrderDTO, 0)
+	orderIDs := make([]uuid.UUID, 0)
+	idxByID := make(map[uuid.UUID]int)
+
+	for rows.Next() {
+		var o OrderDTO
+		var snap []byte
+		if err := rows.Scan(
+			&o.ID, &o.OrderNumber, &o.CustomerID, &o.Status, &o.PaymentMethod,
+			&o.CustomerName, &o.CustomerPhone, &o.CustomerEmail,
+			&o.ShippingAddress, &o.ShippingCity,
+			&o.PrescriptionID, &snap,
+			&o.Notes, &o.AdminNotes, &o.SubtotalPKR, &o.TotalPKR, &o.CreatedAt, &o.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		if len(snap) == 0 {
+			o.PrescriptionSnapshot = json.RawMessage(`{}`)
+		} else {
+			o.PrescriptionSnapshot = json.RawMessage(snap)
+		}
+		o.Items = make([]OrderItemDTO, 0)
+		idxByID[o.ID] = len(orders)
+		orderIDs = append(orderIDs, o.ID)
+		orders = append(orders, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(orderIDs) == 0 {
+		return orders, nil
+	}
+
+	itemRows, err := s.pool.Query(ctx, `
+		SELECT id, order_id, product_id, product_slug, product_name, product_brand, product_image,
+		       lens_package, frame_price_pkr, lens_price_pkr, unit_price_pkr, quantity
+		FROM order_items
+		WHERE order_id = ANY($1::uuid[])
+		ORDER BY id ASC
+	`, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer itemRows.Close()
+
+	for itemRows.Next() {
+		var it OrderItemDTO
+		var oid uuid.UUID
+		if err := itemRows.Scan(
+			&it.ID, &oid, &it.ProductID, &it.ProductSlug, &it.ProductName, &it.ProductBrand, &it.ProductImage,
+			&it.LensPackage, &it.FramePricePKR, &it.LensPricePKR, &it.UnitPricePKR, &it.Quantity,
+		); err != nil {
+			return nil, err
+		}
+		if pos, ok := idxByID[oid]; ok {
+			orders[pos].Items = append(orders[pos].Items, it)
+		}
+	}
+	return orders, itemRows.Err()
+}
+
+func (s *Service) ListOrders(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	orders, err := s.fetchOrders(r.Context(), `WHERE customer_id = $1`, cust.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load orders")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"orders": orders})
+}
+
+var (
+	lensHintIncludedRe = regexp.MustCompile(`(?i)\b(included|free)\b`)
+	lensHintDigitsRe   = regexp.MustCompile(`(\d+)`)
+	karachiTZ          = time.FixedZone("PKT", 5*3600)
+)
+
+type resolvedLens struct {
+	Title    string
+	PricePKR int
+}
+
+func parseLensHintPrice(priceHint string) int {
+	normalized := strings.TrimSpace(priceHint)
+	if normalized == "" || lensHintIncludedRe.MatchString(normalized) {
+		return 0
+	}
+	noCommas := strings.ReplaceAll(normalized, ",", "")
+	m := lensHintDigitsRe.FindStringSubmatch(noCommas)
+	if len(m) < 2 {
+		return 0
+	}
+	parsed, err := strconv.Atoi(m[1])
+	if err != nil || parsed < 0 {
+		return 0
+	}
+	return parsed
+}
+
+func (s *Service) loadLensCatalog(ctx context.Context) (map[string]resolvedLens, error) {
+	catalog := map[string]resolvedLens{
+		"frame only (demo lenses)": {
+			Title:    "Frame Only (Demo Lenses)",
+			PricePKR: 0,
+		},
+	}
+
+	var rawJSON []byte
+	err := s.pool.QueryRow(ctx, `SELECT lens_options_json FROM site_settings WHERE id = 1`).Scan(&rawJSON)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+
+	var opts []settings.LensOption
+	if len(rawJSON) > 0 {
+		_ = json.Unmarshal(rawJSON, &opts)
+	}
+	if len(opts) == 0 {
+		opts = settings.DefaultLensOptions()
+	}
+
+	for _, opt := range opts {
+		title := strings.TrimSpace(opt.Title)
+		if title == "" {
+			continue
+		}
+		catalog[strings.ToLower(title)] = resolvedLens{
+			Title:    title,
+			PricePKR: parseLensHintPrice(opt.PriceHint),
+		}
+	}
+	return catalog, nil
+}
+
+func isPastKarachiDate(dateStr string, now time.Time) bool {
+	todayPKT := now.In(karachiTZ).Format("2006-01-02")
+	return dateStr < todayPKT
+}
+
+func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	portal, ordering, _ := s.featureFlags(r.Context())
+	if !portal || !ordering {
+		writeError(w, http.StatusForbidden, "online ordering is currently disabled — please order via WhatsApp")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 32768)
+	var req struct {
+		CustomerName    string `json:"customerName"`
+		CustomerPhone   string `json:"customerPhone"`
+		ShippingAddress string `json:"shippingAddress"`
+		ShippingCity    string `json:"shippingCity"`
+		PaymentMethod   string `json:"paymentMethod"`
+		PrescriptionID  string `json:"prescriptionId"`
+		Notes           string `json:"notes"`
+		Items           []struct {
+			ProductID   string `json:"productId"`
+			LensPackage string `json:"lensPackage"`
+			Quantity    int    `json:"quantity"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if len(req.Items) == 0 || len(req.Items) > 20 {
+		writeError(w, http.StatusBadRequest, "order must contain between 1 and 20 items")
+		return
+	}
+
+	name := strings.TrimSpace(req.CustomerName)
+	phone := strings.TrimSpace(req.CustomerPhone)
+	addr := strings.TrimSpace(req.ShippingAddress)
+	city := strings.TrimSpace(req.ShippingCity)
+	if city == "" {
+		city = "Karachi"
+	}
+	payment := strings.TrimSpace(req.PaymentMethod)
+	if payment == "" {
+		payment = "cod"
+	}
+	if !validPaymentMethods[payment] {
+		writeError(w, http.StatusBadRequest, "invalid payment method")
+		return
+	}
+	if name == "" || phone == "" {
+		writeError(w, http.StatusBadRequest, "name and phone number are required")
+		return
+	}
+	if payment == "cod" && addr == "" {
+		writeError(w, http.StatusBadRequest, "shipping address is required for Cash on Delivery")
+		return
+	}
+	if len(name) > 120 || len(phone) > 40 || len(addr) > 400 || len(city) > 80 || len(req.Notes) > 1000 {
+		writeError(w, http.StatusBadRequest, "one or more fields exceed maximum length")
+		return
+	}
+
+	var rxUUID *uuid.UUID
+	rxSnapshot := []byte(`{}`)
+	if strings.TrimSpace(req.PrescriptionID) != "" {
+		parsedRx, err := uuid.Parse(strings.TrimSpace(req.PrescriptionID))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid prescription id")
+			return
+		}
+		var rx PrescriptionDTO
+		err = s.pool.QueryRow(r.Context(), `
+			SELECT id, label, od_sph, od_cyl, od_axis, od_add, os_sph, os_cyl, os_axis, os_add, pd, notes, is_default, created_at, updated_at
+			FROM customer_prescriptions
+			WHERE id = $1 AND customer_id = $2
+		`, parsedRx, cust.ID).Scan(
+			&rx.ID, &rx.Label,
+			&rx.OdSph, &rx.OdCyl, &rx.OdAxis, &rx.OdAdd,
+			&rx.OsSph, &rx.OsCyl, &rx.OsAxis, &rx.OsAdd,
+			&rx.PD, &rx.Notes, &rx.IsDefault, &rx.CreatedAt, &rx.UpdatedAt,
+		)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				writeError(w, http.StatusBadRequest, "selected prescription was not found")
+				return
+			}
+			writeError(w, http.StatusInternalServerError, "could not load prescription")
+			return
+		}
+		rxUUID = &rx.ID
+		rxSnapshot, _ = json.Marshal(rx)
+	}
+
+	lensCatalog, err := s.loadLensCatalog(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load lens pricing")
+		return
+	}
+
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	resolvedItems := make([]OrderItemDTO, 0, len(req.Items))
+	subtotal := 0
+
+	for _, rawItem := range req.Items {
+		pid, err := uuid.Parse(strings.TrimSpace(rawItem.ProductID))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid product id in cart")
+			return
+		}
+		if rawItem.Quantity < 1 || rawItem.Quantity > 20 {
+			writeError(w, http.StatusBadRequest, "item quantity must be between 1 and 20")
+			return
+		}
+		lensPkg := strings.TrimSpace(rawItem.LensPackage)
+		if lensPkg == "" {
+			lensPkg = "Frame Only (Demo Lenses)"
+		}
+		resolvedLensOpt, lensOK := lensCatalog[strings.ToLower(lensPkg)]
+		if !lensOK {
+			writeError(w, http.StatusBadRequest, "unknown lens package selected")
+			return
+		}
+
+		var slug, pName, brand, pImg string
+		var price *int32
+		var inStock bool
+		err = tx.QueryRow(r.Context(), `
+			SELECT p.slug, p.name, p.brand, p.price, p.in_stock,
+			       COALESCE((SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC LIMIT 1), '')
+			FROM products p
+			WHERE p.id = $1
+		`, pid).Scan(&slug, &pName, &brand, &price, &inStock, &pImg)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				writeError(w, http.StatusBadRequest, "a product in your bag is no longer available")
+				return
+			}
+			writeError(w, http.StatusInternalServerError, "could not verify product")
+			return
+		}
+		if !inStock {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("%s is currently out of stock", pName))
+			return
+		}
+
+		framePrice := 0
+		if price != nil && *price > 0 {
+			framePrice = int(*price)
+		}
+		unitPrice := framePrice + resolvedLensOpt.PricePKR
+		subtotal += unitPrice * rawItem.Quantity
+
+		pidCopy := pid
+		resolvedItems = append(resolvedItems, OrderItemDTO{
+			ProductID:     &pidCopy,
+			ProductSlug:   slug,
+			ProductName:   pName,
+			ProductBrand:  brand,
+			ProductImage:  pImg,
+			LensPackage:   resolvedLensOpt.Title,
+			FramePricePKR: framePrice,
+			LensPricePKR:  resolvedLensOpt.PricePKR,
+			UnitPricePKR:  unitPrice,
+			Quantity:      rawItem.Quantity,
+		})
+	}
+
+	var order OrderDTO
+	var snap []byte
+	inserted := false
+	for attempt := 0; attempt < 5; attempt++ {
+		orderNumber := generateOrderNumber(time.Now())
+		if _, err := tx.Exec(r.Context(), `SAVEPOINT sp_order_insert`); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not place order")
+			return
+		}
+		err = tx.QueryRow(r.Context(), `
+			INSERT INTO orders (
+				order_number, customer_id, status, payment_method,
+				customer_name, customer_phone, customer_email,
+				shipping_address, shipping_city,
+				prescription_id, prescription_snapshot, notes,
+				subtotal_pkr, total_pkr
+			) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
+			RETURNING id, order_number, customer_id, status, payment_method,
+			          customer_name, customer_phone, customer_email,
+			          shipping_address, shipping_city,
+			          prescription_id, prescription_snapshot, notes, admin_notes,
+			          subtotal_pkr, total_pkr, created_at, updated_at
+		`, orderNumber, cust.ID, payment, name, phone, cust.Email, addr, city, rxUUID, rxSnapshot, strings.TrimSpace(req.Notes), subtotal).Scan(
+			&order.ID, &order.OrderNumber, &order.CustomerID, &order.Status, &order.PaymentMethod,
+			&order.CustomerName, &order.CustomerPhone, &order.CustomerEmail,
+			&order.ShippingAddress, &order.ShippingCity,
+			&order.PrescriptionID, &snap, &order.Notes, &order.AdminNotes,
+			&order.SubtotalPKR, &order.TotalPKR, &order.CreatedAt, &order.UpdatedAt,
+		)
+		if err == nil {
+			_, _ = tx.Exec(r.Context(), `RELEASE SAVEPOINT sp_order_insert`)
+			inserted = true
+			break
+		}
+		_, _ = tx.Exec(r.Context(), `ROLLBACK TO SAVEPOINT sp_order_insert`)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			continue
+		}
+		writeError(w, http.StatusInternalServerError, "could not place order")
+		return
+	}
+	if !inserted {
+		writeError(w, http.StatusInternalServerError, "could not generate unique order number")
+		return
+	}
+	order.PrescriptionSnapshot = json.RawMessage(snap)
+	order.Items = make([]OrderItemDTO, 0, len(resolvedItems))
+
+	for _, it := range resolvedItems {
+		err = tx.QueryRow(r.Context(), `
+			INSERT INTO order_items (
+				order_id, product_id, product_slug, product_name, product_brand, product_image,
+				lens_package, frame_price_pkr, lens_price_pkr, unit_price_pkr, quantity
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			RETURNING id
+		`, order.ID, it.ProductID, it.ProductSlug, it.ProductName, it.ProductBrand, it.ProductImage,
+			it.LensPackage, it.FramePricePKR, it.LensPricePKR, it.UnitPricePKR, it.Quantity).Scan(&it.ID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not save order items")
+			return
+		}
+		order.Items = append(order.Items, it)
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not place order")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, map[string]any{"order": order})
+}
+
+func (s *Service) CancelOrder(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	var currentStatus string
+	err = s.pool.QueryRow(r.Context(), `
+		SELECT status FROM orders WHERE id = $1 AND customer_id = $2
+	`, orderID, cust.ID).Scan(&currentStatus)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "order not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if currentStatus != "pending" {
+		writeError(w, http.StatusBadRequest, "only pending orders can be cancelled online; contact us on WhatsApp for changes")
+		return
+	}
+
+	if _, err := s.pool.Exec(r.Context(), `
+		UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1 AND customer_id = $2
+	`, orderID, cust.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not cancel order")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cancelled"})
+}
+
+// --- Appointments ---
+
+var validServiceTypes = map[string]bool{
+	"eye_test":          true,
+	"frame_fitting":     true,
+	"lens_consultation": true,
+	"frame_adjustment":  true,
+}
+
+var validAppointmentStatuses = map[string]bool{
+	"pending":   true,
+	"confirmed": true,
+	"completed": true,
+	"cancelled": true,
+}
+
+type AppointmentDTO struct {
+	ID            uuid.UUID  `json:"id"`
+	CustomerID    *uuid.UUID `json:"customerId,omitempty"`
+	CustomerName  string     `json:"customerName"`
+	CustomerPhone string     `json:"customerPhone"`
+	CustomerEmail string     `json:"customerEmail"`
+	ServiceType   string     `json:"serviceType"`
+	PreferredDate string     `json:"preferredDate"`
+	PreferredSlot string     `json:"preferredSlot"`
+	Notes         string     `json:"notes"`
+	Status        string     `json:"status"`
+	AdminNotes    string     `json:"adminNotes"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	UpdatedAt     time.Time  `json:"updatedAt"`
+}
+
+func (s *Service) fetchAppointments(ctx context.Context, whereSQL string, orderSQL string, args ...any) ([]AppointmentDTO, error) {
+	query := fmt.Sprintf(`
+		SELECT id, customer_id, customer_name, customer_phone, customer_email,
+		       service_type, to_char(preferred_date, 'YYYY-MM-DD'), preferred_slot,
+		       notes, status, admin_notes, created_at, updated_at
+		FROM appointments
+		%s
+		%s
+		LIMIT 100
+	`, whereSQL, orderSQL)
+
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]AppointmentDTO, 0)
+	for rows.Next() {
+		var a AppointmentDTO
+		if err := rows.Scan(
+			&a.ID, &a.CustomerID, &a.CustomerName, &a.CustomerPhone, &a.CustomerEmail,
+			&a.ServiceType, &a.PreferredDate, &a.PreferredSlot,
+			&a.Notes, &a.Status, &a.AdminNotes, &a.CreatedAt, &a.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		list = append(list, a)
+	}
+	return list, rows.Err()
+}
+
+func (s *Service) ListAppointments(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	list, err := s.fetchAppointments(r.Context(), `WHERE customer_id = $1`, `ORDER BY preferred_date DESC, created_at DESC`, cust.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load appointments")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"appointments": list})
+}
+
+func (s *Service) CreateAppointment(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	portal, _, appointments := s.featureFlags(r.Context())
+	if !portal || !appointments {
+		writeError(w, http.StatusForbidden, "in-store appointment booking is currently disabled — walk-ins are welcome")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	var req struct {
+		CustomerName  string `json:"customerName"`
+		CustomerPhone string `json:"customerPhone"`
+		ServiceType   string `json:"serviceType"`
+		PreferredDate string `json:"preferredDate"`
+		PreferredSlot string `json:"preferredSlot"`
+		Notes         string `json:"notes"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	name := strings.TrimSpace(req.CustomerName)
+	phone := strings.TrimSpace(req.CustomerPhone)
+	svcType := strings.TrimSpace(req.ServiceType)
+	slot := strings.TrimSpace(req.PreferredSlot)
+	notes := strings.TrimSpace(req.Notes)
+
+	if name == "" || phone == "" {
+		writeError(w, http.StatusBadRequest, "name and phone number are required")
+		return
+	}
+	if !validServiceTypes[svcType] {
+		writeError(w, http.StatusBadRequest, "invalid appointment service type")
+		return
+	}
+	if slot == "" || len(slot) > 40 {
+		writeError(w, http.StatusBadRequest, "preferred time slot is required")
+		return
+	}
+	parsedDate, err := time.Parse("2006-01-02", strings.TrimSpace(req.PreferredDate))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "preferred date must be YYYY-MM-DD")
+		return
+	}
+	if isPastKarachiDate(parsedDate.Format("2006-01-02"), time.Now()) {
+		writeError(w, http.StatusBadRequest, "appointment date cannot be in the past")
+		return
+	}
+	if len(name) > 120 || len(phone) > 40 || len(notes) > 1000 {
+		writeError(w, http.StatusBadRequest, "one or more fields exceed maximum length")
+		return
+	}
+
+	var a AppointmentDTO
+	err = s.pool.QueryRow(r.Context(), `
+		INSERT INTO appointments (
+			customer_id, customer_name, customer_phone, customer_email,
+			service_type, preferred_date, preferred_slot, notes, status
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending')
+		RETURNING id, customer_id, customer_name, customer_phone, customer_email,
+		          service_type, to_char(preferred_date, 'YYYY-MM-DD'), preferred_slot,
+		          notes, status, admin_notes, created_at, updated_at
+	`, cust.ID, name, phone, cust.Email, svcType, parsedDate.Format("2006-01-02"), slot, notes).Scan(
+		&a.ID, &a.CustomerID, &a.CustomerName, &a.CustomerPhone, &a.CustomerEmail,
+		&a.ServiceType, &a.PreferredDate, &a.PreferredSlot,
+		&a.Notes, &a.Status, &a.AdminNotes, &a.CreatedAt, &a.UpdatedAt,
+	)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not book appointment")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, map[string]any{"appointment": a})
+}
+
+func (s *Service) CancelAppointment(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	apptID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid appointment id")
+		return
+	}
+
+	var currentStatus string
+	err = s.pool.QueryRow(r.Context(), `
+		SELECT status FROM appointments WHERE id = $1 AND customer_id = $2
+	`, apptID, cust.ID).Scan(&currentStatus)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "appointment not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if currentStatus != "pending" && currentStatus != "confirmed" {
+		writeError(w, http.StatusBadRequest, "this appointment can no longer be cancelled")
+		return
+	}
+
+	if _, err := s.pool.Exec(r.Context(), `
+		UPDATE appointments SET status = 'cancelled', updated_at = now() WHERE id = $1 AND customer_id = $2
+	`, apptID, cust.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not cancel appointment")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cancelled"})
+}
+
+// --- Admin Endpoints ---
+
+func (s *Service) AdminListOrders(w http.ResponseWriter, r *http.Request) {
+	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	var orders []OrderDTO
+	var err error
+	if status != "" && status != "all" {
+		if !validOrderStatuses[status] {
+			writeError(w, http.StatusBadRequest, "invalid status filter")
+			return
+		}
+		orders, err = s.fetchOrders(r.Context(), `WHERE status = $1`, status)
+	} else {
+		orders, err = s.fetchOrders(r.Context(), ``)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load orders")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"orders": orders})
+}
+
+func (s *Service) AdminUpdateOrder(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req struct {
+		Status     string `json:"status"`
+		AdminNotes string `json:"adminNotes"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	status := strings.TrimSpace(req.Status)
+	if !validOrderStatuses[status] {
+		writeError(w, http.StatusBadRequest, "invalid order status")
+		return
+	}
+	adminNotes := strings.TrimSpace(req.AdminNotes)
+	if len(adminNotes) > 1000 {
+		writeError(w, http.StatusBadRequest, "admin notes must be 1000 characters or fewer")
+		return
+	}
+
+	tag, err := s.pool.Exec(r.Context(), `
+		UPDATE orders SET status = $2, admin_notes = $3, updated_at = now()
+		WHERE id = $1
+	`, orderID, status, adminNotes)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not update order")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
+
+	orders, err := s.fetchOrders(r.Context(), `WHERE id = $1`, orderID)
+	if err != nil || len(orders) == 0 {
+		writeJSON(w, http.StatusOK, map[string]string{"status": status})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"order": orders[0]})
+}
+
+func (s *Service) AdminListAppointments(w http.ResponseWriter, r *http.Request) {
+	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	var list []AppointmentDTO
+	var err error
+	if status != "" && status != "all" {
+		if !validAppointmentStatuses[status] {
+			writeError(w, http.StatusBadRequest, "invalid status filter")
+			return
+		}
+		list, err = s.fetchAppointments(r.Context(), `WHERE status = $1`, `ORDER BY preferred_date DESC, created_at DESC`, status)
+	} else {
+		list, err = s.fetchAppointments(r.Context(), ``, `ORDER BY preferred_date DESC, created_at DESC`)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load appointments")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"appointments": list})
+}
+
+func (s *Service) AdminUpdateAppointment(w http.ResponseWriter, r *http.Request) {
+	apptID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid appointment id")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req struct {
+		Status     string `json:"status"`
+		AdminNotes string `json:"adminNotes"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	status := strings.TrimSpace(req.Status)
+	if !validAppointmentStatuses[status] {
+		writeError(w, http.StatusBadRequest, "invalid appointment status")
+		return
+	}
+	adminNotes := strings.TrimSpace(req.AdminNotes)
+	if len(adminNotes) > 1000 {
+		writeError(w, http.StatusBadRequest, "admin notes must be 1000 characters or fewer")
+		return
+	}
+
+	var a AppointmentDTO
+	err = s.pool.QueryRow(r.Context(), `
+		UPDATE appointments SET status = $2, admin_notes = $3, updated_at = now()
+		WHERE id = $1
+		RETURNING id, customer_id, customer_name, customer_phone, customer_email,
+		          service_type, to_char(preferred_date, 'YYYY-MM-DD'), preferred_slot,
+		          notes, status, admin_notes, created_at, updated_at
+	`, apptID, status, adminNotes).Scan(
+		&a.ID, &a.CustomerID, &a.CustomerName, &a.CustomerPhone, &a.CustomerEmail,
+		&a.ServiceType, &a.PreferredDate, &a.PreferredSlot,
+		&a.Notes, &a.Status, &a.AdminNotes, &a.CreatedAt, &a.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "appointment not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not update appointment")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"appointment": a})
+}
+
+type AdminCustomerSummaryDTO struct {
+	ID               uuid.UUID `json:"id"`
+	Email            string    `json:"email"`
+	FullName         string    `json:"fullName"`
+	Phone            string    `json:"phone"`
+	City             string    `json:"city"`
+	CreatedAt        time.Time `json:"createdAt"`
+	OrderCount       int       `json:"orderCount"`
+	AppointmentCount int       `json:"appointmentCount"`
+	WishlistCount    int       `json:"wishlistCount"`
+}
+
+func (s *Service) AdminListCustomers(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.pool.Query(r.Context(), `
+		SELECT
+			c.id, c.email, c.full_name, c.phone, c.city, c.created_at,
+			(SELECT COUNT(*)::int FROM orders o WHERE o.customer_id = c.id),
+			(SELECT COUNT(*)::int FROM appointments a WHERE a.customer_id = c.id),
+			(SELECT COUNT(*)::int FROM customer_wishlist w WHERE w.customer_id = c.id)
+		FROM customers c
+		ORDER BY c.created_at DESC
+		LIMIT 200
+	`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load customers")
+		return
+	}
+	defer rows.Close()
+
+	list := make([]AdminCustomerSummaryDTO, 0)
+	for rows.Next() {
+		var c AdminCustomerSummaryDTO
+		if err := rows.Scan(
+			&c.ID, &c.Email, &c.FullName, &c.Phone, &c.City, &c.CreatedAt,
+			&c.OrderCount, &c.AppointmentCount, &c.WishlistCount,
+		); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read customers")
+			return
+		}
+		list = append(list, c)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"customers": list})
+}

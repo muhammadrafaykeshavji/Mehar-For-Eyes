@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BgPrintId } from "@/lib/settings-types";
 
 interface CoutureBackgroundPrintProps {
   initialPrint: BgPrintId;
   initialIntensity: number;
   themePreset: string;
+  showSwitcher?: boolean;
 }
 
 export const COUTURE_PRINTS: {
@@ -68,6 +69,7 @@ export const COUTURE_PRINTS: {
 export function CoutureBackgroundPrint({
   initialPrint,
   initialIntensity,
+  showSwitcher = false,
 }: CoutureBackgroundPrintProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [overridePrint, setOverridePrint] = useState<BgPrintId | null>(null);
@@ -75,9 +77,16 @@ export function CoutureBackgroundPrint({
     null,
   );
   const [dockOpen, setDockOpen] = useState<boolean>(false);
+  const isHydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
-  const activePrint = overridePrint ?? initialPrint;
-  const intensity = overrideIntensity ?? initialIntensity;
+  const activePrint = showSwitcher ? (overridePrint ?? initialPrint) : initialPrint;
+  const intensity = showSwitcher
+    ? (overrideIntensity ?? initialIntensity)
+    : initialIntensity;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -150,8 +159,9 @@ export function CoutureBackgroundPrint({
         }}
       />
 
-      {/* Floating Couture Print Switcher Pill (Positioned cleanly at bottom-left above dev tools) */}
-      <div className="fixed bottom-16 left-5 z-40 hidden sm:block">
+      {/* Floating Couture Print Switcher Pill (Client-only after hydration) */}
+      {showSwitcher && isHydrated ? (
+        <div className="fixed bottom-16 left-5 z-40 hidden sm:block">
         {dockOpen ? (
           <div className="w-80 rounded-2xl border border-[#5AA2E6]/40 bg-[#15181E]/95 p-4 text-[#F4F2EC] shadow-[0_24px_60px_rgba(15,18,24,0.45)] backdrop-blur-xl">
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
@@ -222,7 +232,8 @@ export function CoutureBackgroundPrint({
             </span>
           </button>
         )}
-      </div>
+        </div>
+      ) : null}
     </>
   );
 }

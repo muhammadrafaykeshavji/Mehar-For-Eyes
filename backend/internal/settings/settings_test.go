@@ -24,65 +24,69 @@ func (f *fakeStore) GetSiteSettings(_ context.Context) (sqlcgen.SiteSetting, err
 
 func (f *fakeStore) UpsertSiteSettings(_ context.Context, arg sqlcgen.UpsertSiteSettingsParams) (sqlcgen.SiteSetting, error) {
 	f.row = sqlcgen.SiteSetting{
-		ID:                   1,
-		ShopName:             arg.ShopName,
-		Tagline:              arg.Tagline,
-		MetaDescription:      arg.MetaDescription,
-		WhatsappNumber:       arg.WhatsappNumber,
-		PhoneNumber:          arg.PhoneNumber,
-		AddressStreet:        arg.AddressStreet,
-		AddressCity:          arg.AddressCity,
-		AddressRegion:        arg.AddressRegion,
-		AddressCountry:       arg.AddressCountry,
-		OpeningHours:         arg.OpeningHours,
-		MapEmbedUrl:          arg.MapEmbedUrl,
-		MapCaption:           arg.MapCaption,
-		HeroTitle:            arg.HeroTitle,
-		HeroSubtitle:         arg.HeroSubtitle,
-		HeroPrimaryCta:       arg.HeroPrimaryCta,
-		HeroSecondaryCta:     arg.HeroSecondaryCta,
-		FeaturedHeading:      arg.FeaturedHeading,
-		FeaturedSubheading:   arg.FeaturedSubheading,
-		CategoriesHeading:    arg.CategoriesHeading,
-		CategoriesSubheading: arg.CategoriesSubheading,
-		WhyHeading:           arg.WhyHeading,
-		WhyPoint1:            arg.WhyPoint1,
-		WhyPoint2:            arg.WhyPoint2,
-		WhyPoint3:            arg.WhyPoint3,
-		VisitHeading:         arg.VisitHeading,
-		CollectionHeading:    arg.CollectionHeading,
-		CollectionSubtitle:   arg.CollectionSubtitle,
-		AboutHeading:         arg.AboutHeading,
-		AboutIntro:           arg.AboutIntro,
-		StoryHeading:         arg.StoryHeading,
-		StoryParagraph1:      arg.StoryParagraph1,
-		StoryParagraph2:      arg.StoryParagraph2,
-		OfferHeading:         arg.OfferHeading,
-		OfferItems:           arg.OfferItems,
-		ThemePreset:          arg.ThemePreset,
-		HeroLayout:           arg.HeroLayout,
-		CardStyle:            arg.CardStyle,
-		AdminTheme:           arg.AdminTheme,
-		BgColor:              arg.BgColor,
-		SurfaceColor:         arg.SurfaceColor,
-		TextColor:            arg.TextColor,
-		AccentColor:          arg.AccentColor,
-		HeroImageUrl:         arg.HeroImageUrl,
-		HeroBadge:            arg.HeroBadge,
-		AnnouncementEnabled:  arg.AnnouncementEnabled,
-		AnnouncementText:     arg.AnnouncementText,
-		ShowFaceShapeGuide:   arg.ShowFaceShapeGuide,
-		FaceShapeHeading:     arg.FaceShapeHeading,
-		FaceShapeSubtitle:    arg.FaceShapeSubtitle,
-		ShowLensGuide:        arg.ShowLensGuide,
-		LensGuideHeading:     arg.LensGuideHeading,
-		LensGuideSubtitle:    arg.LensGuideSubtitle,
-		LensOptionsJson:      arg.LensOptionsJson,
-		ShowVirtualTryOn:     arg.ShowVirtualTryOn,
-		HeroSlidesJson:       arg.HeroSlidesJson,
-		ShowAiAssistant:      arg.ShowAiAssistant,
-		AiBusinessNotes:      arg.AiBusinessNotes,
-		UpdatedAt:            pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
+		ID:                    1,
+		ShopName:              arg.ShopName,
+		Tagline:               arg.Tagline,
+		MetaDescription:       arg.MetaDescription,
+		WhatsappNumber:        arg.WhatsappNumber,
+		PhoneNumber:           arg.PhoneNumber,
+		AddressStreet:         arg.AddressStreet,
+		AddressCity:           arg.AddressCity,
+		AddressRegion:         arg.AddressRegion,
+		AddressCountry:        arg.AddressCountry,
+		OpeningHours:          arg.OpeningHours,
+		MapEmbedUrl:           arg.MapEmbedUrl,
+		MapCaption:            arg.MapCaption,
+		HeroTitle:             arg.HeroTitle,
+		HeroSubtitle:          arg.HeroSubtitle,
+		HeroPrimaryCta:        arg.HeroPrimaryCta,
+		HeroSecondaryCta:      arg.HeroSecondaryCta,
+		FeaturedHeading:       arg.FeaturedHeading,
+		FeaturedSubheading:    arg.FeaturedSubheading,
+		CategoriesHeading:     arg.CategoriesHeading,
+		CategoriesSubheading:  arg.CategoriesSubheading,
+		WhyHeading:            arg.WhyHeading,
+		WhyPoint1:             arg.WhyPoint1,
+		WhyPoint2:             arg.WhyPoint2,
+		WhyPoint3:             arg.WhyPoint3,
+		VisitHeading:          arg.VisitHeading,
+		CollectionHeading:     arg.CollectionHeading,
+		CollectionSubtitle:    arg.CollectionSubtitle,
+		AboutHeading:          arg.AboutHeading,
+		AboutIntro:            arg.AboutIntro,
+		StoryHeading:          arg.StoryHeading,
+		StoryParagraph1:       arg.StoryParagraph1,
+		StoryParagraph2:       arg.StoryParagraph2,
+		OfferHeading:          arg.OfferHeading,
+		OfferItems:            arg.OfferItems,
+		ThemePreset:           arg.ThemePreset,
+		HeroLayout:            arg.HeroLayout,
+		CardStyle:             arg.CardStyle,
+		AdminTheme:            arg.AdminTheme,
+		BgColor:               arg.BgColor,
+		SurfaceColor:          arg.SurfaceColor,
+		TextColor:             arg.TextColor,
+		AccentColor:           arg.AccentColor,
+		HeroImageUrl:          arg.HeroImageUrl,
+		HeroBadge:             arg.HeroBadge,
+		AnnouncementEnabled:   arg.AnnouncementEnabled,
+		AnnouncementText:      arg.AnnouncementText,
+		ShowFaceShapeGuide:    arg.ShowFaceShapeGuide,
+		FaceShapeHeading:      arg.FaceShapeHeading,
+		FaceShapeSubtitle:     arg.FaceShapeSubtitle,
+		ShowLensGuide:         arg.ShowLensGuide,
+		LensGuideHeading:      arg.LensGuideHeading,
+		LensGuideSubtitle:     arg.LensGuideSubtitle,
+		LensOptionsJson:       arg.LensOptionsJson,
+		ShowVirtualTryOn:      arg.ShowVirtualTryOn,
+		HeroSlidesJson:        arg.HeroSlidesJson,
+		ShowAiAssistant:       arg.ShowAiAssistant,
+		AiBusinessNotes:       arg.AiBusinessNotes,
+		ShowCustomerPortal:    arg.ShowCustomerPortal,
+		ShowOnlineOrdering:    arg.ShowOnlineOrdering,
+		ShowAppointments:      arg.ShowAppointments,
+		ShowWallpaperSwitcher: arg.ShowWallpaperSwitcher,
+		UpdatedAt:             pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
 	}
 	return f.row, nil
 }
@@ -188,7 +192,7 @@ func TestUpdateAndGetSettings(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if out.WhatsappNumber != "923217654321" || out.ThemePreset != "dark_luxury" || out.HeroLayout != "cinematic" || out.ShowVirtualTryOn || !out.ShowAiAssistant {
+	if out.WhatsappNumber != "923217654321" || out.ThemePreset != "dark_luxury" || out.HeroLayout != "cinematic" || out.ShowVirtualTryOn || !out.ShowAiAssistant || !out.ShowCustomerPortal || !out.ShowOnlineOrdering || out.ShowAppointments || out.ShowWallpaperSwitcher {
 		t.Fatalf("unexpected output: %+v", out)
 	}
 	if len(out.HeroSlides) != 1 || len(out.HeroSlides[0].Pins) != 3 {
@@ -197,8 +201,14 @@ func TestUpdateAndGetSettings(t *testing.T) {
 
 	enable := true
 	disableAI := false
+	disablePortal := false
+	disableOrdering := false
 	in.ShowVirtualTryOn = &enable
 	in.ShowAiAssistant = &disableAI
+	in.ShowCustomerPortal = &disablePortal
+	in.ShowOnlineOrdering = &disableOrdering
+	in.ShowAppointments = &enable
+	in.ShowWallpaperSwitcher = &enable
 	in.AiBusinessNotes = "Free home delivery across Lahore over Rs 5,000."
 	in.HeroSlides = []HeroSlide{
 		{
@@ -238,8 +248,8 @@ func TestUpdateAndGetSettings(t *testing.T) {
 	if err := json.Unmarshal(rec2.Body.Bytes(), &out2); err != nil {
 		t.Fatalf("unmarshal 2: %v", err)
 	}
-	if !out2.ShowVirtualTryOn || out2.ShowAiAssistant || out2.AiBusinessNotes != "Free home delivery across Lahore over Rs 5,000." {
-		t.Fatalf("expected ShowVirtualTryOn=true, ShowAiAssistant=false, and AiBusinessNotes saved, got %+v", out2)
+	if !out2.ShowVirtualTryOn || out2.ShowAiAssistant || out2.AiBusinessNotes != "Free home delivery across Lahore over Rs 5,000." || out2.ShowCustomerPortal || out2.ShowOnlineOrdering || !out2.ShowAppointments || !out2.ShowWallpaperSwitcher {
+		t.Fatalf("expected toggles updated cleanly, got %+v", out2)
 	}
 	if len(out2.HeroSlides) != 2 || out2.HeroSlides[1].ShowPins {
 		t.Fatalf("expected 2 slides with second show_pins=false, got %+v", out2.HeroSlides)

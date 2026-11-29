@@ -21,6 +21,9 @@ www.{$DOMAIN} {
 	@admin_api path /api/admin/*
 	header @admin_api Cache-Control "no-store"
 
+	@customer_api path /api/customer/*
+	header @customer_api Cache-Control "no-store"
+
 	handle /api/* {
 		request_body {
 			max_size 45MB

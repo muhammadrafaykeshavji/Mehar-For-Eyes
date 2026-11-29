@@ -78,10 +78,12 @@ async function CollectionResults({
           {count === 0 ? (
             <div className="rounded-2xl border border-foreground/15 bg-background/90 px-6 py-14 text-center">
               <p className="font-display text-xl text-foreground">
-                No frames match this filter
+                {filters.q
+                  ? `No frames match “${filters.q}”`
+                  : "No frames match this filter"}
               </p>
               <p className="mt-3 text-sm text-foreground/65">
-                Try another shape, gender, or category.
+                Try another search term, shape, gender, or category.
               </p>
               <Link
                 href="/collection"

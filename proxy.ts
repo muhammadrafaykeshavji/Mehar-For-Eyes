@@ -9,6 +9,29 @@ const apiOrigin = (
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  if (pathname.startsWith("/collection/")) {
+    const slug = pathname.slice("/collection/".length);
+    if (slug && !slug.includes("/")) {
+      try {
+        const res = await fetch(
+          `${apiOrigin}/api/products/${encodeURIComponent(slug)}`,
+          {
+            method: "GET",
+            cache: "no-store",
+          },
+        );
+        if (res.status === 404) {
+          return NextResponse.rewrite(new URL("/_not-found", request.url), {
+            status: 404,
+          });
+        }
+      } catch {
+        // Fall through to normal route rendering if backend is unreachable.
+      }
+    }
+    return NextResponse.next();
+  }
+
   if (!pathname.startsWith("/admin")) {
     return NextResponse.next();
   }
@@ -55,5 +78,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/collection/:slug"],
 };

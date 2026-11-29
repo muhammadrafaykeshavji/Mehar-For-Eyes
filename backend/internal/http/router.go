@@ -13,6 +13,7 @@ import (
 
 	"mehar/backend/internal/auth"
 	"mehar/backend/internal/chat"
+	"mehar/backend/internal/customer"
 	"mehar/backend/internal/images"
 	"mehar/backend/internal/models3d"
 	"mehar/backend/internal/products"
@@ -31,6 +32,7 @@ func NewRouter(
 	settingsSvc *settings.Service,
 	modelsSvc *models3d.Service,
 	chatSvc *chat.Service,
+	custSvc *customer.Service,
 	uploadDir string,
 ) nethttp.Handler {
 	r := chi.NewRouter()
@@ -61,7 +63,39 @@ func NewRouter(
 
 	// Public site settings & AI Optical Stylist chat routes
 	r.Get("/api/settings", settingsSvc.Get)
-	r.Post("/api/chat", chatSvc.Chat)
+	r.With(authSvc.CheckOrigin).Post("/api/chat", chatSvc.Chat)
+
+	// Customer auth & portal routes
+	r.Route("/api/customer", func(r chi.Router) {
+		r.Use(authSvc.CheckOrigin)
+		r.Post("/signup", custSvc.Signup)
+		r.Post("/login", custSvc.Login)
+		r.Post("/logout", custSvc.Logout)
+
+		r.Group(func(r chi.Router) {
+			r.Use(custSvc.RequireCustomer)
+			r.Get("/me", custSvc.Me)
+			r.Put("/profile", custSvc.UpdateProfile)
+			r.Put("/password", custSvc.ChangePassword)
+
+			r.Get("/wishlist", custSvc.ListWishlist)
+			r.Post("/wishlist/{productId}", custSvc.AddWishlist)
+			r.Delete("/wishlist/{productId}", custSvc.RemoveWishlist)
+
+			r.Get("/prescriptions", custSvc.ListPrescriptions)
+			r.Post("/prescriptions", custSvc.CreatePrescription)
+			r.Put("/prescriptions/{id}", custSvc.UpdatePrescription)
+			r.Delete("/prescriptions/{id}", custSvc.DeletePrescription)
+
+			r.Get("/orders", custSvc.ListOrders)
+			r.Post("/orders", custSvc.CreateOrder)
+			r.Post("/orders/{id}/cancel", custSvc.CancelOrder)
+
+			r.Get("/appointments", custSvc.ListAppointments)
+			r.Post("/appointments", custSvc.CreateAppointment)
+			r.Post("/appointments/{id}/cancel", custSvc.CancelAppointment)
+		})
+	})
 
 	// Public product routes
 	r.Route("/api/products", func(r chi.Router) {
@@ -103,6 +137,12 @@ func NewRouter(
 			r.Post("/products/{id}/images", imgSvc.Upload)
 			r.Put("/products/{id}/images", imgSvc.Reorder)
 			r.Delete("/products/{id}/images/{imageId}", imgSvc.Delete)
+
+			r.Get("/orders", custSvc.AdminListOrders)
+			r.Patch("/orders/{id}", custSvc.AdminUpdateOrder)
+			r.Get("/appointments", custSvc.AdminListAppointments)
+			r.Patch("/appointments/{id}", custSvc.AdminUpdateAppointment)
+			r.Get("/customers", custSvc.AdminListCustomers)
 		})
 	})
 	return r

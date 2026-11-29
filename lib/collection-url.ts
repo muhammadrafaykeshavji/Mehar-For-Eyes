@@ -4,6 +4,7 @@ export type CollectionSearchParams = {
   category?: string | string[];
   gender?: string | string[];
   frameShape?: string | string[];
+  q?: string | string[];
   [key: string]: string | string[] | undefined;
 };
 
@@ -24,6 +25,7 @@ export function filtersFromSearchParams(
   let category = first(searchParams.category);
   let gender = first(searchParams.gender);
   const frameShape = first(searchParams.frameShape);
+  const q = first(searchParams.q)?.trim() || undefined;
 
   if (category && GENDER_AS_CATEGORY.has(category) && !gender) {
     gender = category;
@@ -34,11 +36,14 @@ export function filtersFromSearchParams(
     ...(category ? { category } : {}),
     ...(gender ? { gender } : {}),
     ...(frameShape ? { frameShape } : {}),
+    ...(q ? { q } : {}),
   };
 }
 
 export function hasActiveFilters(filters: ProductFilters): boolean {
-  return Boolean(filters.category || filters.gender || filters.frameShape);
+  return Boolean(
+    filters.category || filters.gender || filters.frameShape || filters.q,
+  );
 }
 
 export function buildCollectionHref(
@@ -49,7 +54,8 @@ export function buildCollectionHref(
 
   for (const key of Object.keys(patch) as (keyof ProductFilters)[]) {
     const value = patch[key];
-    if (value === undefined || value === "" || value === filters[key]) {
+    const isToggleOff = key !== "q" && value === filters[key];
+    if (value === undefined || value === "" || isToggleOff) {
       delete next[key];
     }
   }
@@ -58,6 +64,7 @@ export function buildCollectionHref(
   if (next.category) params.set("category", String(next.category));
   if (next.gender) params.set("gender", String(next.gender));
   if (next.frameShape) params.set("frameShape", String(next.frameShape));
+  if (next.q) params.set("q", String(next.q));
 
   const query = params.toString();
   return query ? `/collection?${query}` : "/collection";

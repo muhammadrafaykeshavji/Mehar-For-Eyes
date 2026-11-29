@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { DM_Sans, Fraunces } from "next/font/google";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { CoutureBackgroundPrint } from "@/components/CoutureBackgroundPrint";
+import { CustomerProvider } from "@/components/CustomerProvider";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import LocalBusinessJsonLd from "@/components/LocalBusinessJsonLd";
@@ -57,36 +58,48 @@ export default async function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         <ThemeStyleInjector settings={settings} />
-        <Suspense fallback={null}>
-          <StoreChromeWrapper>
-            <CoutureBackgroundPrint
-              initialPrint={settings.bgPrint}
-              initialIntensity={settings.printIntensity}
-              themePreset={settings.themePreset}
+        <CustomerProvider
+          whatsappNumber={settings.whatsappNumber}
+          shopName={settings.shopName}
+          features={{
+            showCustomerPortal: settings.showCustomerPortal,
+            showOnlineOrdering: settings.showOnlineOrdering,
+            showAppointments: settings.showAppointments,
+            showVirtualTryOn: settings.showVirtualTryOn,
+          }}
+        >
+          <Suspense fallback={null}>
+            <StoreChromeWrapper>
+              <CoutureBackgroundPrint
+                initialPrint={settings.bgPrint}
+                initialIntensity={settings.printIntensity}
+                themePreset={settings.themePreset}
+                showSwitcher={settings.showWallpaperSwitcher}
+              />
+              <AnnouncementBar settings={settings} />
+              <Header />
+            </StoreChromeWrapper>
+          </Suspense>
+          <main className="relative z-10 flex-1">
+            <Suspense fallback={<HomePageSkeleton />}>{children}</Suspense>
+          </main>
+          <Suspense fallback={null}>
+            <StoreChromeWrapper>
+              <Footer />
+            </StoreChromeWrapper>
+          </Suspense>
+          <Suspense fallback={null}>
+            <LocalBusinessJsonLd />
+          </Suspense>
+          <Suspense fallback={null}>
+            <WhatsAppFloat
+              whatsappNumber={settings.whatsappNumber}
+              shopName={settings.shopName}
+              showVirtualTryOn={settings.showVirtualTryOn}
+              showAiAssistant={settings.showAiAssistant}
             />
-            <AnnouncementBar settings={settings} />
-            <Header />
-          </StoreChromeWrapper>
-        </Suspense>
-        <main className="relative z-10 flex-1">
-          <Suspense fallback={<HomePageSkeleton />}>{children}</Suspense>
-        </main>
-        <Suspense fallback={null}>
-          <StoreChromeWrapper>
-            <Footer />
-          </StoreChromeWrapper>
-        </Suspense>
-        <Suspense fallback={null}>
-          <LocalBusinessJsonLd />
-        </Suspense>
-        <Suspense fallback={null}>
-          <WhatsAppFloat
-            whatsappNumber={settings.whatsappNumber}
-            shopName={settings.shopName}
-            showVirtualTryOn={settings.showVirtualTryOn}
-            showAiAssistant={settings.showAiAssistant}
-          />
-        </Suspense>
+          </Suspense>
+        </CustomerProvider>
       </body>
     </html>
   );

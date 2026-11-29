@@ -61,6 +61,10 @@ INSERT INTO site_settings (
     hero_slides_json,
     show_ai_assistant,
     ai_business_notes,
+    show_customer_portal,
+    show_online_ordering,
+    show_appointments,
+    show_wallpaper_switcher,
     updated_at
 ) VALUES (
     1,
@@ -69,7 +73,8 @@ INSERT INTO site_settings (
     $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
     $31, $32, $33, $34, $35, $36, $37, $38, $39, $40,
     $41, $42, $43, $44, $45, $46, $47, $48, $49, $50,
-    $51, $52, $53, $54, $55, $56, $57, NOW()
+    $51, $52, $53, $54, $55, $56, $57, $58, $59, $60,
+    $61, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     shop_name = EXCLUDED.shop_name,
@@ -129,5 +134,9 @@ ON CONFLICT (id) DO UPDATE SET
     hero_slides_json = EXCLUDED.hero_slides_json,
     show_ai_assistant = EXCLUDED.show_ai_assistant,
     ai_business_notes = EXCLUDED.ai_business_notes,
+    show_customer_portal = EXCLUDED.show_customer_portal,
+    show_online_ordering = EXCLUDED.show_online_ordering,
+    show_appointments = EXCLUDED.show_appointments,
+    show_wallpaper_switcher = EXCLUDED.show_wallpaper_switcher,
     updated_at = NOW()
 RETURNING *;

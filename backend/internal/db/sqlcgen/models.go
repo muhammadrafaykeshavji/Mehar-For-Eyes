@@ -100,6 +100,10 @@ type SiteSetting struct {
 	LensOptionsJson      string             `json:"lens_options_json"`
 	ShowVirtualTryOn     bool               `json:"show_virtual_try_on"`
 	HeroSlidesJson       string             `json:"hero_slides_json"`
-	ShowAiAssistant      bool               `json:"show_ai_assistant"`
-	AiBusinessNotes      string             `json:"ai_business_notes"`
+	ShowAiAssistant       bool               `json:"show_ai_assistant"`
+	AiBusinessNotes       string             `json:"ai_business_notes"`
+	ShowCustomerPortal    bool               `json:"show_customer_portal"`
+	ShowOnlineOrdering    bool               `json:"show_online_ordering"`
+	ShowAppointments      bool               `json:"show_appointments"`
+	ShowWallpaperSwitcher bool               `json:"show_wallpaper_switcher"`
 }

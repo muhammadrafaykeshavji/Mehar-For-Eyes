@@ -13,6 +13,7 @@ import (
 	"mehar/backend/internal/auth"
 	"mehar/backend/internal/chat"
 	"mehar/backend/internal/config"
+	"mehar/backend/internal/customer"
 	"mehar/backend/internal/db"
 	"mehar/backend/internal/db/sqlcgen"
 	apihttp "mehar/backend/internal/http"
@@ -30,8 +31,8 @@ func main() {
 	}
 }
 
-// purgeSessions deletes expired admin sessions hourly until ctx is done.
-func purgeSessions(ctx context.Context, q *sqlcgen.Queries) {
+// purgeSessions deletes expired admin and customer sessions hourly until ctx is done.
+func purgeSessions(ctx context.Context, q *sqlcgen.Queries, custSvc *customer.Service) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
@@ -40,6 +41,7 @@ func purgeSessions(ctx context.Context, q *sqlcgen.Queries) {
 			return
 		case <-t.C:
 			_ = q.DeleteExpiredSessions(ctx)
+			_ = custSvc.PurgeExpiredSessions(ctx)
 		}
 	}
 }
@@ -63,7 +65,11 @@ func run(log *slog.Logger) error {
 	defer pool.Close()
 
 	queries := sqlcgen.New(pool)
-	go purgeSessions(ctx, queries)
+	custSvc := customer.NewService(pool, customer.Config{
+		CookieSecure: cfg.CookieSecure,
+		TrustProxy:   cfg.TrustProxy,
+	})
+	go purgeSessions(ctx, queries, custSvc)
 
 	authSvc := auth.NewService(auth.Config{
 		AdminEmail:        cfg.AdminEmail,
@@ -94,7 +100,7 @@ func run(log *slog.Logger) error {
 
 	srv := &nethttp.Server{
 		Addr:         cfg.Addr,
-		Handler:      apihttp.NewRouter(pool, authSvc, prodSvc, imgSvc, settingsSvc, modelsSvc, chatSvc, cfg.UploadDir),
+		Handler:      apihttp.NewRouter(pool, authSvc, prodSvc, imgSvc, settingsSvc, modelsSvc, chatSvc, custSvc, cfg.UploadDir),
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
 	}

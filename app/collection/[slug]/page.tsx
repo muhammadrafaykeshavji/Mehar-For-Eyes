@@ -6,6 +6,7 @@ import { ProductDetailSkeleton } from "@/components/PageSkeletons";
 import { ProductGallery } from "@/components/ProductGallery";
 import { ProductRxConfigurator } from "@/components/ProductRxConfigurator";
 import { ProductWhatsAppButton } from "@/components/ProductWhatsAppButton";
+import { WishlistButton } from "@/components/WishlistButton";
 import {
   formatSpecLabel,
   getProductWhatsAppOrder,
@@ -81,7 +82,7 @@ async function ProductDetail({
   ] as const;
 
   return (
-    <div>
+    <div className="pb-20 lg:pb-0">
       {/* Section 1: Main Product Stage on Off-White Printed Canvas */}
       <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-16 sm:px-8 sm:pt-12 lg:pb-20">
         <Link
@@ -112,15 +113,18 @@ async function ProductDetail({
                 <p className="font-mono text-xs font-bold tracking-[0.2em] text-accent uppercase">
                   {product.brand}
                 </p>
-                <span
-                  className={`rounded-full px-3 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                    product.inStock
-                      ? "bg-[#D8ECFF] text-[#2B6CB0]"
-                      : "bg-foreground/10 text-foreground/60"
-                  }`}
-                >
-                  {product.inStock ? "● In Stock · Ready for Rx" : "Out of Stock"}
-                </span>
+                <div className="flex items-center gap-2">
+                  <WishlistButton productId={product.id} variant="pill" />
+                  <span
+                    className={`rounded-full px-3 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                      product.inStock
+                        ? "bg-[#D8ECFF] text-[#2B6CB0]"
+                        : "bg-foreground/10 text-foreground/60"
+                    }`}
+                  >
+                    {product.inStock ? "● In Stock · Ready for Rx" : "Out of Stock"}
+                  </span>
+                </div>
               </div>
 
               <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -159,6 +163,9 @@ async function ProductDetail({
 
               {/* Interactive Prescription & Lens Package Configurator */}
               <ProductRxConfigurator
+                productId={product.id}
+                productSlug={product.slug}
+                productImage={product.images[0] || "/images/products/aviator-gold.jpg"}
                 productName={product.name}
                 brand={product.brand}
                 basePrice={product.price ?? null}

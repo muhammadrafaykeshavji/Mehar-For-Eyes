@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useCustomer } from "@/components/CustomerProvider";
 import { defaultLensOptions, type LensOption } from "@/lib/settings-types";
 import { tryBuildWhatsAppLink } from "@/lib/whatsapp";
 
 interface ProductRxConfiguratorProps {
+  productId: string;
+  productSlug: string;
+  productImage: string;
   productName: string;
   brand: string;
   basePrice: number | null;
@@ -36,6 +40,9 @@ function parseLensAddonPrice(priceHint: string): number | null {
 }
 
 export function ProductRxConfigurator({
+  productId,
+  productSlug,
+  productImage,
   productName,
   brand,
   basePrice,
@@ -44,6 +51,9 @@ export function ProductRxConfigurator({
   shopName,
   lensOptions,
 }: ProductRxConfiguratorProps) {
+  const { features, addToCart } = useCustomer();
+  const onlineOrderingEnabled =
+    features.showCustomerPortal && features.showOnlineOrdering;
   const sourceOptions =
     lensOptions && lensOptions.length > 0 ? lensOptions : defaultLensOptions;
 
@@ -170,19 +180,53 @@ export function ProductRxConfigurator({
           </p>
         </div>
 
-        {whatsappHref ? (
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 sm:px-6 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF]"
-          >
-            <span>
-              {inStock ? "Order Frame + Lens on WhatsApp" : "Inquire on WhatsApp"}
-            </span>
-            <span>↗</span>
-          </a>
-        ) : null}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          {onlineOrderingEnabled ? (
+            <button
+              type="button"
+              onClick={() =>
+                addToCart({
+                  productId,
+                  productSlug,
+                  productName,
+                  productBrand: brand,
+                  productImage,
+                  lensPackage: activePkg.title,
+                  framePricePkr: basePrice ?? 0,
+                  lensPricePkr: activePkg.addonPrice ?? 0,
+                })
+              }
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF]"
+            >
+              <span>Add to Bag</span>
+              <span>+</span>
+            </button>
+          ) : null}
+
+          {whatsappHref ? (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={
+                onlineOrderingEnabled
+                  ? "inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 sm:px-5 py-2.5 sm:py-3 font-mono text-[11px] font-bold tracking-[0.1em] text-[#F4F2EC] uppercase transition hover:bg-white/20"
+                  : "inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF]"
+              }
+            >
+              <span>
+                {onlineOrderingEnabled
+                  ? inStock
+                    ? "WhatsApp"
+                    : "Inquire"
+                  : inStock
+                    ? "Order on WhatsApp"
+                    : "Inquire on WhatsApp"}
+              </span>
+              <span>↗</span>
+            </a>
+          ) : null}
+        </div>
       </div>
     </div>
   );

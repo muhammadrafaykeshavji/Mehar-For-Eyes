@@ -74,18 +74,21 @@ type catalogItem struct {
 }
 
 type shopContext struct {
-	ShopName         string
-	Tagline          string
-	WhatsappNumber   string
-	PhoneNumber      string
-	Address          string
-	OpeningHours     string
-	OfferItems       []string
-	LensOptions      []settings.LensOption
-	ShowVirtualTryOn bool
-	ShowAiAssistant  bool
-	AiBusinessNotes  string
-	Catalog          []catalogItem
+	ShopName           string
+	Tagline            string
+	WhatsappNumber     string
+	PhoneNumber        string
+	Address            string
+	OpeningHours       string
+	OfferItems         []string
+	LensOptions        []settings.LensOption
+	ShowVirtualTryOn   bool
+	ShowAiAssistant    bool
+	ShowCustomerPortal bool
+	ShowOnlineOrdering bool
+	ShowAppointments   bool
+	AiBusinessNotes    string
+	Catalog            []catalogItem
 }
 
 // Status handles GET /api/admin/chat/status so Admin Settings can show whether an AI key is configured.
@@ -196,17 +199,20 @@ func sanitizeHistory(raw []Message) ([]Message, error) {
 func (s *Service) loadShopContext(ctx context.Context) (shopContext, error) {
 	def := settings.DefaultSettings()
 	shop := shopContext{
-		ShopName:         def.ShopName,
-		Tagline:          def.Tagline,
-		WhatsappNumber:   def.WhatsappNumber,
-		PhoneNumber:      def.PhoneNumber,
-		Address:          strings.TrimSpace(fmt.Sprintf("%s, %s, %s, %s", def.AddressStreet, def.AddressCity, def.AddressRegion, def.AddressCountry)),
-		OpeningHours:     def.OpeningHours,
-		OfferItems:       def.OfferItems,
-		LensOptions:      def.LensOptions,
-		ShowVirtualTryOn: def.ShowVirtualTryOn,
-		ShowAiAssistant:  def.ShowAiAssistant,
-		AiBusinessNotes:  def.AiBusinessNotes,
+		ShopName:           def.ShopName,
+		Tagline:            def.Tagline,
+		WhatsappNumber:     def.WhatsappNumber,
+		PhoneNumber:        def.PhoneNumber,
+		Address:            strings.TrimSpace(fmt.Sprintf("%s, %s, %s, %s", def.AddressStreet, def.AddressCity, def.AddressRegion, def.AddressCountry)),
+		OpeningHours:       def.OpeningHours,
+		OfferItems:         def.OfferItems,
+		LensOptions:        def.LensOptions,
+		ShowVirtualTryOn:   def.ShowVirtualTryOn,
+		ShowAiAssistant:    def.ShowAiAssistant,
+		ShowCustomerPortal: def.ShowCustomerPortal,
+		ShowOnlineOrdering: def.ShowOnlineOrdering,
+		ShowAppointments:   def.ShowAppointments,
+		AiBusinessNotes:    def.AiBusinessNotes,
 	}
 
 	var street, city, region, country, lensJson string
@@ -215,13 +221,15 @@ func (s *Service) loadShopContext(ctx context.Context) (shopContext, error) {
 		SELECT shop_name, tagline, whatsapp_number, phone_number,
 		       address_street, address_city, address_region, address_country,
 		       opening_hours, offer_items, lens_options_json,
-		       show_virtual_try_on, show_ai_assistant, ai_business_notes
+		       show_virtual_try_on, show_ai_assistant, ai_business_notes,
+		       show_customer_portal, show_online_ordering, show_appointments
 		FROM site_settings WHERE id = 1 LIMIT 1`).
 		Scan(
 			&shop.ShopName, &shop.Tagline, &shop.WhatsappNumber, &shop.PhoneNumber,
 			&street, &city, &region, &country,
 			&shop.OpeningHours, &offerItems, &lensJson,
 			&shop.ShowVirtualTryOn, &shop.ShowAiAssistant, &shop.AiBusinessNotes,
+			&shop.ShowCustomerPortal, &shop.ShowOnlineOrdering, &shop.ShowAppointments,
 		)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return shop, err
@@ -317,6 +325,14 @@ func buildSystemPrompt(shop shopContext) string {
 		b.WriteString("5. Virtual face try-on is currently turned OFF — do not claim the site has a webcam/face try-on mirror; mention the 2.6x optical loupe zoom on each product page or visiting the shop.\n")
 	} else {
 		b.WriteString("5. Visitors can try frames on with the Virtual Mirror on product pages.\n")
+	}
+	if !shop.ShowCustomerPortal || !shop.ShowAppointments {
+		b.WriteString("6. The shop operates on a walk-in / first-come, first-served basis and online appointment booking is turned OFF — never tell visitors to book an appointment slot online; invite them to walk in during opening hours or message WhatsApp.\n")
+	} else {
+		b.WriteString("6. Visitors can book an in-store eye test or frame fitting slot in the Client Portal (/account).\n")
+	}
+	if !shop.ShowCustomerPortal || !shop.ShowOnlineOrdering {
+		b.WriteString("7. Online bag checkout is currently turned OFF — direct customers to order via WhatsApp or visit the shop in person.\n")
 	}
 	return b.String()
 }

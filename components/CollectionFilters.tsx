@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { ProductFilterOptions, ProductFilters } from "@/lib/products";
 import {
   buildCollectionHref,
@@ -102,10 +103,19 @@ function FilterSections({
 }
 
 export function CollectionFilters({ options, active }: CollectionFiltersProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const filtersActive = hasActiveFilters(active);
+
+  function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const raw = searchInputRef.current?.value ?? "";
+    const trimmed = raw.trim();
+    router.push(buildCollectionHref(active, { q: trimmed || undefined }));
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -127,6 +137,42 @@ export function CollectionFilters({ options, active }: CollectionFiltersProps) {
 
   return (
     <>
+      {/* Search Bar */}
+      <form
+        key={active.q ?? ""}
+        onSubmit={handleSearchSubmit}
+        className="mb-5 flex flex-col gap-2 border-b border-foreground/10 pb-5 sm:flex-row sm:items-center"
+      >
+        <div className="relative flex-1">
+          <input
+            ref={searchInputRef}
+            type="search"
+            name="q"
+            aria-label="Search eyewear frames"
+            defaultValue={active.q ?? ""}
+            placeholder="Search frames by name, brand, or material (e.g. Aether, Titanium)…"
+            className="min-h-10 w-full rounded-full border border-foreground/15 bg-background px-4 text-sm text-foreground placeholder:text-foreground/45 focus:border-[#5AA2E6] focus:outline-none"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#15181E] px-5 font-mono text-xs font-bold tracking-wider text-[#F4F2EC] uppercase transition hover:bg-accent"
+          >
+            Search
+          </button>
+          {active.q ? (
+            <Link
+              href={buildCollectionHref(active, { q: undefined })}
+              prefetch={true}
+              className="inline-flex min-h-10 items-center justify-center rounded-full border border-foreground/15 bg-background px-4 font-mono text-xs font-semibold text-foreground/75 uppercase hover:border-accent hover:text-accent"
+            >
+              Clear ✕
+            </Link>
+          ) : null}
+        </div>
+      </form>
+
       {/* Desktop filter row */}
       <div className="hidden border-b border-foreground/10 pb-6 md:block">
         <div className="flex flex-wrap items-start justify-between gap-6">

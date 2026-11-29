@@ -10,7 +10,7 @@ import (
 )
 
 const getSiteSettings = `-- name: GetSiteSettings :one
-SELECT id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes FROM site_settings WHERE id = 1 LIMIT 1
+SELECT id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes, show_customer_portal, show_online_ordering, show_appointments, show_wallpaper_switcher FROM site_settings WHERE id = 1 LIMIT 1
 `
 
 func (q *Queries) GetSiteSettings(ctx context.Context) (SiteSetting, error) {
@@ -76,6 +76,10 @@ func (q *Queries) GetSiteSettings(ctx context.Context) (SiteSetting, error) {
 		&i.HeroSlidesJson,
 		&i.ShowAiAssistant,
 		&i.AiBusinessNotes,
+		&i.ShowCustomerPortal,
+		&i.ShowOnlineOrdering,
+		&i.ShowAppointments,
+		&i.ShowWallpaperSwitcher,
 	)
 	return i, err
 }
@@ -140,6 +144,10 @@ INSERT INTO site_settings (
     hero_slides_json,
     show_ai_assistant,
     ai_business_notes,
+    show_customer_portal,
+    show_online_ordering,
+    show_appointments,
+    show_wallpaper_switcher,
     updated_at
 ) VALUES (
     1,
@@ -148,7 +156,8 @@ INSERT INTO site_settings (
     $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
     $31, $32, $33, $34, $35, $36, $37, $38, $39, $40,
     $41, $42, $43, $44, $45, $46, $47, $48, $49, $50,
-    $51, $52, $53, $54, $55, $56, $57, NOW()
+    $51, $52, $53, $54, $55, $56, $57, $58, $59, $60,
+    $61, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     shop_name = EXCLUDED.shop_name,
@@ -208,8 +217,12 @@ ON CONFLICT (id) DO UPDATE SET
     hero_slides_json = EXCLUDED.hero_slides_json,
     show_ai_assistant = EXCLUDED.show_ai_assistant,
     ai_business_notes = EXCLUDED.ai_business_notes,
+    show_customer_portal = EXCLUDED.show_customer_portal,
+    show_online_ordering = EXCLUDED.show_online_ordering,
+    show_appointments = EXCLUDED.show_appointments,
+    show_wallpaper_switcher = EXCLUDED.show_wallpaper_switcher,
     updated_at = NOW()
-RETURNING id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes
+RETURNING id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes, show_customer_portal, show_online_ordering, show_appointments, show_wallpaper_switcher
 `
 
 type UpsertSiteSettingsParams struct {
@@ -268,8 +281,12 @@ type UpsertSiteSettingsParams struct {
 	LensOptionsJson      string   `json:"lens_options_json"`
 	ShowVirtualTryOn     bool     `json:"show_virtual_try_on"`
 	HeroSlidesJson       string   `json:"hero_slides_json"`
-	ShowAiAssistant      bool     `json:"show_ai_assistant"`
-	AiBusinessNotes      string   `json:"ai_business_notes"`
+	ShowAiAssistant       bool     `json:"show_ai_assistant"`
+	AiBusinessNotes       string   `json:"ai_business_notes"`
+	ShowCustomerPortal    bool     `json:"show_customer_portal"`
+	ShowOnlineOrdering    bool     `json:"show_online_ordering"`
+	ShowAppointments      bool     `json:"show_appointments"`
+	ShowWallpaperSwitcher bool     `json:"show_wallpaper_switcher"`
 }
 
 func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (SiteSetting, error) {
@@ -331,6 +348,10 @@ func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettings
 		arg.HeroSlidesJson,
 		arg.ShowAiAssistant,
 		arg.AiBusinessNotes,
+		arg.ShowCustomerPortal,
+		arg.ShowOnlineOrdering,
+		arg.ShowAppointments,
+		arg.ShowWallpaperSwitcher,
 	)
 	var i SiteSetting
 	err := row.Scan(
@@ -393,6 +414,10 @@ func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettings
 		&i.HeroSlidesJson,
 		&i.ShowAiAssistant,
 		&i.AiBusinessNotes,
+		&i.ShowCustomerPortal,
+		&i.ShowOnlineOrdering,
+		&i.ShowAppointments,
+		&i.ShowWallpaperSwitcher,
 	)
 	return i, err
 }

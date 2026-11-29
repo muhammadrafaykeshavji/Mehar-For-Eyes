@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   type ReactNode,
   useEffect,
+  useState,
   useSyncExternalStore,
 } from "react";
 
@@ -23,6 +24,18 @@ const navLinks = [
     href: "/admin/products/new",
     label: "Add New Frame",
     icon: "＋",
+    exact: false,
+  },
+  {
+    href: "/admin/orders",
+    label: "Customer Orders",
+    icon: "▣",
+    exact: false,
+  },
+  {
+    href: "/admin/appointments",
+    label: "Appointments & Clients",
+    icon: "◷",
     exact: false,
   },
   {
@@ -48,7 +61,7 @@ const liveStoreLinks = [
 const ADMIN_THEME_EVENT = "mehar-admin-theme-change";
 
 function subscribeAdminTheme(onStoreChange: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
+  if (typeof window === "undefined") return () => { };
   window.addEventListener("storage", onStoreChange);
   window.addEventListener(ADMIN_THEME_EVENT, onStoreChange);
   return () => {
@@ -74,6 +87,15 @@ export function AdminShell({ children }: AdminShellProps) {
     getAdminThemeSnapshot,
     getAdminThemeServerSnapshot,
   );
+  const isHydrated = useSyncExternalStore(
+    () => () => { },
+    () => true,
+    () => false,
+  );
+  const effectiveTheme = isHydrated ? adminTheme : "dark_slate";
+  const [authState, setAuthState] = useState<
+    "checking" | "authenticated" | "unauthenticated"
+  >(pathname === "/admin/login" ? "authenticated" : "checking");
 
   // Automatically attach X-Admin-Session header from localStorage to /api/admin/* fetches
   // so VS Code / Antigravity's built-in browser iframe (which blocks HTTP cookies) works seamlessly.
@@ -124,12 +146,22 @@ export function AdminShell({ children }: AdminShellProps) {
           headers,
           cache: "no-store",
         });
-        if (!res.ok && active) {
-          window.localStorage.removeItem("mehar_admin_token");
-          router.replace("/admin/login");
+        if (!res.ok) {
+          if (active) {
+            setAuthState("unauthenticated");
+            window.localStorage.removeItem("mehar_admin_token");
+            router.replace("/admin/login");
+          }
+          return;
+        }
+        if (active) {
+          setAuthState("authenticated");
         }
       } catch {
-        // Keep page active if network is momentarily busy
+        if (active) {
+          setAuthState("unauthenticated");
+          router.replace("/admin/login");
+        }
       }
     }
     void checkSession();
@@ -146,23 +178,23 @@ export function AdminShell({ children }: AdminShellProps) {
 
   // Isolate Admin Console palette from customer storefront theme variables
   const paletteVars =
-    adminTheme === "dark_slate"
+    effectiveTheme === "dark_slate"
       ? ({
-          "--background": "#090D16",
-          "--surface": "#111827",
-          "--foreground": "#F8FAFC",
-          "--accent": "#3B82F6",
-          "--radius-card": "0.875rem",
-          "--radius-btn": "0.5rem",
-        } as React.CSSProperties)
+        "--background": "#090D16",
+        "--surface": "#111827",
+        "--foreground": "#F8FAFC",
+        "--accent": "#3B82F6",
+        "--radius-card": "0.875rem",
+        "--radius-btn": "0.5rem",
+      } as React.CSSProperties)
       : ({
-          "--background": "#F8FAFC",
-          "--surface": "#FFFFFF",
-          "--foreground": "#0F172A",
-          "--accent": "#2563EB",
-          "--radius-card": "0.875rem",
-          "--radius-btn": "0.5rem",
-        } as React.CSSProperties);
+        "--background": "#F8FAFC",
+        "--surface": "#FFFFFF",
+        "--foreground": "#0F172A",
+        "--accent": "#2563EB",
+        "--radius-card": "0.875rem",
+        "--radius-btn": "0.5rem",
+      } as React.CSSProperties);
 
   if (pathname === "/admin/login") {
     return (
@@ -189,7 +221,7 @@ export function AdminShell({ children }: AdminShellProps) {
                 onClick={toggleAdminTheme}
                 className="rounded-lg border border-foreground/15 bg-background px-3 py-1.5 text-xs font-medium text-foreground/80 transition hover:border-accent"
               >
-                {adminTheme === "dark_slate" ? "☀ Light UI" : "☾ Dark UI"}
+                {effectiveTheme === "dark_slate" ? "☀ Light UI" : "☾ Dark UI"}
               </button>
               <Link
                 href="/"
@@ -201,6 +233,24 @@ export function AdminShell({ children }: AdminShellProps) {
           </div>
         </header>
         {children}
+      </div>
+    );
+  }
+
+  if (authState !== "authenticated") {
+    return (
+      <div
+        style={paletteVars}
+        className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground"
+      >
+        <div className="rounded-2xl border border-foreground/10 bg-surface px-6 py-5 text-center shadow-lg">
+          <p className="font-mono text-[11px] font-semibold tracking-[0.16em] text-accent uppercase">
+            Optical Studio OS
+          </p>
+          <p className="mt-1.5 text-sm text-foreground/75">
+            Verifying Studio OS session…
+          </p>
+        </div>
       </div>
     );
   }
@@ -260,7 +310,7 @@ export function AdminShell({ children }: AdminShellProps) {
                 onClick={toggleAdminTheme}
                 className="rounded-lg border border-foreground/15 bg-background px-2.5 py-1.5 text-xs text-foreground"
               >
-                {adminTheme === "dark_slate" ? "☀" : "☾"}
+                {effectiveTheme === "dark_slate" ? "☀" : "☾"}
               </button>
               <button
                 type="button"
@@ -284,11 +334,10 @@ export function AdminShell({ children }: AdminShellProps) {
                   <li key={item.href} className="flex-1 lg:flex-initial">
                     <Link
                       href={item.href}
-                      className={`flex min-h-10 items-center justify-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-all lg:justify-start ${
-                        active
-                          ? "border-accent bg-accent text-white shadow-sm"
-                          : "border-transparent text-foreground/75 hover:border-foreground/10 hover:bg-background hover:text-foreground"
-                      }`}
+                      className={`flex min-h-10 items-center justify-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-all lg:justify-start ${active
+                        ? "border-accent bg-accent text-white shadow-sm"
+                        : "border-transparent text-foreground/75 hover:border-foreground/10 hover:bg-background hover:text-foreground"
+                        }`}
                     >
                       <span className="text-base leading-none">
                         {item.icon}
@@ -330,7 +379,7 @@ export function AdminShell({ children }: AdminShellProps) {
               onClick={toggleAdminTheme}
               className="font-medium text-accent hover:underline"
             >
-              {adminTheme === "dark_slate" ? "☀ Light Mode" : "☾ Dark Slate"}
+              {effectiveTheme === "dark_slate" ? "☀ Light Mode" : "☾ Dark Slate"}
             </button>
           </div>
 
@@ -347,9 +396,8 @@ export function AdminShell({ children }: AdminShellProps) {
       {/* Main Content Workspace */}
       <div className="min-w-0 flex-1">
         <div
-          className={`mx-auto w-full px-4 py-6 sm:px-8 sm:py-8 print:max-w-none print:p-0 ${
-            isCustomizerRoute ? "max-w-[1600px]" : "max-w-6xl"
-          }`}
+          className={`mx-auto w-full px-4 py-6 sm:px-8 sm:py-8 print:max-w-none print:p-0 ${isCustomizerRoute ? "max-w-[1600px]" : "max-w-6xl"
+            }`}
         >
           {children}
         </div>

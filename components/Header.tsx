@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { HeaderCustomerActions } from "@/components/HeaderCustomerActions";
 import { HeaderNav } from "@/components/HeaderNav";
 import { getSiteSettings } from "@/lib/settings";
 import { getShopTelHref, tryBuildWhatsAppLink } from "@/lib/whatsapp";
@@ -49,31 +50,34 @@ export async function Header() {
         </Suspense>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <HeaderCustomerActions />
           {whatsappHref ? (
             <a
               href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Send prescription or inquire via WhatsApp"
-              className="group inline-flex items-center gap-1.5 sm:gap-2.5 rounded-full border border-[#15181E] bg-[#15181E] px-3 py-1.5 sm:px-5 sm:py-2.5 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] text-[#F4F2EC] uppercase shadow-[0_6px_18px_rgba(21,24,30,0.18)] transition-all hover:-translate-y-0.5 hover:border-[#5AA2E6]"
+              className="group hidden sm:inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-[#15181E] bg-[#15181E] px-3 py-1.5 sm:px-4 sm:py-2 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.12em] text-[#F4F2EC] uppercase shadow-[0_6px_18px_rgba(21,24,30,0.18)] transition-all hover:-translate-y-0.5 hover:border-[#5AA2E6]"
             >
               <span className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-[#7EC0FF] shadow-[0_0_8px_#7EC0FF]" />
-              <span className="hidden xs:inline">Send Rx / Inquire</span>
-              <span className="xs:hidden">Rx ↗</span>
+              <span>Send Rx</span>
             </a>
           ) : null}
         </div>
       </div>
 
       {/* Mobile & Tablet Quick-Nav Pill Strip (< lg) */}
-      <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none lg:hidden">
+      <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 pr-4 scrollbar-none lg:hidden">
         {[
-          { href: "/", label: "01 Flagship" },
-          { href: "/collection", label: "02 Archive" },
-          { href: "/collection?category=eyeglasses", label: "03 Optical" },
-          { href: "/collection?category=sunglasses", label: "04 Sun" },
-          { href: "/about", label: "05 Atelier" },
+          { href: "/", label: "Flagship" },
+          { href: "/collection", label: "Archive" },
+          { href: "/collection?category=eyeglasses", label: "Optical" },
+          { href: "/collection?category=sunglasses", label: "Sun" },
+          { href: "/about", label: "Atelier" },
+          ...(settings.showCustomerPortal
+            ? [{ href: "/account", label: "Account" }]
+            : []),
         ].map((item) => (
           <Link
             key={item.href}

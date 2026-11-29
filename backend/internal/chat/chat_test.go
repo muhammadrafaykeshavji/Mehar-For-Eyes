@@ -48,6 +48,7 @@ func TestBuildSystemPromptIncludesLiveData(t *testing.T) {
 		"slug=real-aviator",
 		"PKR 6800",
 		"Virtual face try-on is currently turned OFF",
+		"walk-in / first-come, first-served basis",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("expected prompt to contain %q, got:\n%s", want, prompt)

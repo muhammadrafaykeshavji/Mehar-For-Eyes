@@ -558,6 +558,26 @@ function AdminSettingsContent() {
                       className="mt-2 w-full cursor-pointer accent-accent"
                     />
                   </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-foreground/15 bg-background p-3">
+                    <div>
+                      <p className="text-xs font-medium text-foreground">
+                        Show Visitor Wallpaper Switcher Pill
+                      </p>
+                      <p className="text-[11px] text-foreground/60">
+                        Lets website visitors preview other background prints from a bottom-left floating button. Turn off so only your selected wallpaper above is shown.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Show Visitor Wallpaper Switcher Pill"
+                      checked={form.showWallpaperSwitcher}
+                      onChange={(e) =>
+                        updateField("showWallpaperSwitcher", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
                 </div>
 
                 {/* Hero Layout Architecture */}
@@ -802,6 +822,88 @@ function AdminSettingsContent() {
                       </p>
                     </div>
                   ) : null}
+                </div>
+
+                {/* Customer Portal, Ordering & Appointments */}
+                <div className="border-t border-foreground/10 pt-5 space-y-4">
+                  <div>
+                    <h3 className="font-display text-base text-foreground">
+                      Customer Portal, Ordering &amp; Appointments
+                    </h3>
+                    <p className="text-xs text-foreground/60">
+                      Turn customer portal features ON or OFF dynamically without any code changes.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-foreground/12 bg-background p-3.5">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Customer Accounts, Saved Frames &amp; Rx Vault
+                      </p>
+                      <p className="text-xs text-foreground/60">
+                        Master switch for client Sign In, Saved Frames wishlist hearts, and prescription storage. Turn off to run purely as a catalog &amp; WhatsApp store.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable Customer Accounts, Saved Frames and Rx Vault"
+                      checked={form.showCustomerPortal}
+                      onChange={(e) =>
+                        updateField("showCustomerPortal", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-foreground/12 bg-background p-3.5">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Online Optical Bag &amp; In-App Checkout
+                      </p>
+                      <p className="text-xs text-foreground/60">
+                        Shows the Bag drawer, &ldquo;Add to Bag&rdquo;, and online checkout. Turn off to take orders exclusively over WhatsApp or in person.
+                      </p>
+                      {!form.showCustomerPortal ? (
+                        <p className="mt-1 text-[11px] font-medium text-amber-500">
+                          Requires Customer Accounts to be ON to accept checkout.
+                        </p>
+                      ) : null}
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable Online Optical Bag and In-App Checkout"
+                      checked={form.showOnlineOrdering}
+                      onChange={(e) =>
+                        updateField("showOnlineOrdering", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-foreground/12 bg-background p-3.5">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        In-Store Eye Test &amp; Fitting Appointments
+                      </p>
+                      <p className="text-xs text-foreground/60">
+                        Default OFF for walk-in / first-come, first-served shops. Turn ON anytime to let signed-in clients book eye test &amp; fitting slots in their portal.
+                      </p>
+                      {!form.showCustomerPortal ? (
+                        <p className="mt-1 text-[11px] font-medium text-amber-500">
+                          Requires Customer Accounts to be ON so clients can book in their portal.
+                        </p>
+                      ) : null}
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable In-Store Eye Test and Fitting Appointments"
+                      checked={form.showAppointments}
+                      onChange={(e) =>
+                        updateField("showAppointments", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
                 </div>
 
                 {/* Interactive Face Shape Guide */}

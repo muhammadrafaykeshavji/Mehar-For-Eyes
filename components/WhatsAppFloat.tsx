@@ -83,9 +83,8 @@ export default function WhatsAppFloat({
     if (!whatsappHref) return null;
     return (
       <div
-        className={`fixed right-3 z-50 sm:right-5 ${
-          isProductDetail ? "bottom-20 lg:bottom-5" : "bottom-3 sm:bottom-5"
-        }`}
+        className={`fixed right-3 z-50 sm:right-5 ${isProductDetail ? "bottom-20 lg:bottom-5" : "bottom-3 sm:bottom-5"
+          }`}
       >
         <a
           href={whatsappHref}
@@ -187,9 +186,8 @@ export default function WhatsAppFloat({
 
   return (
     <div
-      className={`fixed right-3 z-50 flex flex-col items-end gap-2.5 sm:right-5 ${
-        isProductDetail ? "bottom-20 lg:bottom-5" : "bottom-3 sm:bottom-5"
-      }`}
+      className={`fixed right-3 z-40 flex flex-col items-end gap-2.5 sm:right-5 ${isProductDetail ? "bottom-24 lg:bottom-5" : "bottom-3 sm:bottom-5"
+        }`}
     >
       {open ? (
         <div className="flex h-[min(510px,calc(100dvh-5.5rem))] w-[calc(100vw-1.5rem)] max-w-[390px] flex-col overflow-hidden rounded-3xl border border-[#5AA2E6]/50 bg-[#F4F2EC] text-[#15181E] shadow-[0_28px_70px_rgba(15,18,24,0.4)]">
@@ -226,16 +224,14 @@ export default function WhatsAppFloat({
             {messages.map((msg) => (
               <div
                 key={msg.id}
-                className={`flex flex-col ${
-                  msg.sender === "user" ? "items-end" : "items-start"
-                }`}
+                className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"
+                  }`}
               >
                 <div
-                  className={`max-w-[90%] sm:max-w-[88%] rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs leading-relaxed whitespace-pre-line ${
-                    msg.sender === "user"
-                      ? "bg-[#15181E] text-[#F4F2EC]"
-                      : "border border-[#15181E]/12 bg-[#DCE2EC] text-[#15181E]"
-                  }`}
+                  className={`max-w-[90%] sm:max-w-[88%] rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs leading-relaxed whitespace-pre-line ${msg.sender === "user"
+                    ? "bg-[#15181E] text-[#F4F2EC]"
+                    : "border border-[#15181E]/12 bg-[#DCE2EC] text-[#15181E]"
+                    }`}
                 >
                   {msg.text}
                 </div>
@@ -351,7 +347,7 @@ export default function WhatsAppFloat({
           <span className="block font-mono text-[9.5px] sm:text-[10.5px] font-bold tracking-[0.12em] sm:tracking-[0.14em] text-[#F4F2EC] uppercase">
             {open ? "Close Guide" : "Optical AI Stylist"}
           </span>
-          <span className="block font-mono text-[8px] sm:text-[8.5px] tracking-wider text-[#99CEFF] uppercase">
+          <span className="hidden sm:block font-mono text-[8.5px] tracking-wider text-[#99CEFF] uppercase">
             Fit · Lenses · WhatsApp
           </span>
         </div>

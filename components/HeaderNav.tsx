@@ -171,8 +171,16 @@ export function HeaderNav({
             {/* Quick Contact & WhatsApp Actions inside Drawer */}
             <div className="mt-8 border-t border-white/10 pt-5 space-y-3">
               <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9FB1C6] uppercase">
-                DIRECT OPTICAL ASSISTANCE
+                CUSTOMER PORTAL &amp; ASSISTANCE
               </p>
+
+              <Link
+                href="/account"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 py-3 font-mono text-xs font-semibold tracking-wider text-[#F4F2EC] uppercase transition hover:bg-white/20"
+              >
+                <span>Customer Portal / Sign In →</span>
+              </Link>
 
               {whatsappHref ? (
                 <a

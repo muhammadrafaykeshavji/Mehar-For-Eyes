@@ -111,10 +111,14 @@ type Response struct {
 	LensGuideSubtitle    string       `json:"lens_guide_subtitle"`
 	LensOptions          []LensOption `json:"lens_options"`
 	ShowVirtualTryOn     bool         `json:"show_virtual_try_on"`
-	HeroSlides           []HeroSlide  `json:"hero_slides"`
-	ShowAiAssistant      bool         `json:"show_ai_assistant"`
-	AiBusinessNotes      string       `json:"ai_business_notes"`
-	UpdatedAt            time.Time    `json:"updated_at"`
+	HeroSlides            []HeroSlide  `json:"hero_slides"`
+	ShowAiAssistant       bool         `json:"show_ai_assistant"`
+	AiBusinessNotes       string       `json:"ai_business_notes"`
+	ShowCustomerPortal    bool         `json:"show_customer_portal"`
+	ShowOnlineOrdering    bool         `json:"show_online_ordering"`
+	ShowAppointments      bool         `json:"show_appointments"`
+	ShowWallpaperSwitcher bool         `json:"show_wallpaper_switcher"`
+	UpdatedAt             time.Time    `json:"updated_at"`
 }
 
 type Input struct {
@@ -172,9 +176,13 @@ type Input struct {
 	LensGuideSubtitle    string       `json:"lens_guide_subtitle"`
 	LensOptions          []LensOption `json:"lens_options"`
 	ShowVirtualTryOn     *bool        `json:"show_virtual_try_on"`
-	HeroSlides           []HeroSlide  `json:"hero_slides"`
-	ShowAiAssistant      *bool        `json:"show_ai_assistant"`
-	AiBusinessNotes      string       `json:"ai_business_notes"`
+	HeroSlides            []HeroSlide  `json:"hero_slides"`
+	ShowAiAssistant       *bool        `json:"show_ai_assistant"`
+	AiBusinessNotes       string       `json:"ai_business_notes"`
+	ShowCustomerPortal    *bool        `json:"show_customer_portal"`
+	ShowOnlineOrdering    *bool        `json:"show_online_ordering"`
+	ShowAppointments      *bool        `json:"show_appointments"`
+	ShowWallpaperSwitcher *bool        `json:"show_wallpaper_switcher"`
 }
 
 var (
@@ -360,10 +368,14 @@ func DefaultSettings() Response {
 		LensGuideSubtitle:   "Fitted in-house to your prescription or zero-power everyday protection.",
 		LensOptions:         DefaultLensOptions(),
 		ShowVirtualTryOn:    false,
-		HeroSlides:          DefaultHeroSlides(""),
-		ShowAiAssistant:     true,
-		AiBusinessNotes:     "",
-		UpdatedAt:           time.Now().UTC(),
+		HeroSlides:            DefaultHeroSlides(""),
+		ShowAiAssistant:       true,
+		AiBusinessNotes:       "",
+		ShowCustomerPortal:    true,
+		ShowOnlineOrdering:    true,
+		ShowAppointments:      false,
+		ShowWallpaperSwitcher: false,
+		UpdatedAt:             time.Now().UTC(),
 	}
 }
 
@@ -828,6 +840,23 @@ func (in *Input) NormalizeAndValidate() (sqlcgen.UpsertSiteSettingsParams, error
 	}
 	out.AiBusinessNotes = notes
 
+	out.ShowCustomerPortal = true
+	if in.ShowCustomerPortal != nil {
+		out.ShowCustomerPortal = *in.ShowCustomerPortal
+	}
+	out.ShowOnlineOrdering = true
+	if in.ShowOnlineOrdering != nil {
+		out.ShowOnlineOrdering = *in.ShowOnlineOrdering
+	}
+	out.ShowAppointments = false
+	if in.ShowAppointments != nil {
+		out.ShowAppointments = *in.ShowAppointments
+	}
+	out.ShowWallpaperSwitcher = false
+	if in.ShowWallpaperSwitcher != nil {
+		out.ShowWallpaperSwitcher = *in.ShowWallpaperSwitcher
+	}
+
 	return out, nil
 }
 
@@ -913,9 +942,13 @@ func toResponse(row sqlcgen.SiteSetting) Response {
 		LensOptions:          lensOpts,
 		ShowVirtualTryOn:     row.ShowVirtualTryOn,
 		HeroSlides:           slides,
-		ShowAiAssistant:      row.ShowAiAssistant,
-		AiBusinessNotes:      row.AiBusinessNotes,
-		UpdatedAt:            row.UpdatedAt.Time.UTC(),
+		ShowAiAssistant:       row.ShowAiAssistant,
+		AiBusinessNotes:       row.AiBusinessNotes,
+		ShowCustomerPortal:    row.ShowCustomerPortal,
+		ShowOnlineOrdering:    row.ShowOnlineOrdering,
+		ShowAppointments:      row.ShowAppointments,
+		ShowWallpaperSwitcher: row.ShowWallpaperSwitcher,
+		UpdatedAt:             row.UpdatedAt.Time.UTC(),
 	}
 }
 

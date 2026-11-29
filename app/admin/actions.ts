@@ -40,6 +40,8 @@ export async function revalidateCatalog(slug?: string) {
   revalidatePath("/");
   revalidatePath("/collection");
   revalidatePath("/about");
+  revalidatePath("/account");
+  revalidatePath("/account/checkout");
   if (slug) {
     revalidatePath(`/collection/${slug}`);
   }

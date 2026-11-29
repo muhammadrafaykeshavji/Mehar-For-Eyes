@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Product } from "@/lib/products";
 import { ProductImage } from "@/components/ProductImage";
+import { WishlistButton } from "@/components/WishlistButton";
 import { tryBuildWhatsAppLink } from "@/lib/whatsapp";
 
 type CollectionProductCardProps = {
@@ -67,6 +68,9 @@ export function CollectionProductCard({
             <span className="rounded-full border border-[#5AA2E6]/40 bg-[#15181E]/85 px-2.5 py-0.5 font-mono text-[9px] tracking-widest text-[#99CEFF] uppercase backdrop-blur-md">
               {product.category}
             </span>
+          </div>
+          <div className="absolute top-2.5 right-2.5 z-10">
+            <WishlistButton productId={product.id} variant="icon" />
           </div>
         </div>
 
