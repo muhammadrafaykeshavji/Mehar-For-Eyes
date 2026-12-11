@@ -75,17 +75,19 @@ jobs:
           script: |
             set -euo pipefail
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH || '/opt/mehar-for-eyes' }}"
+            COMPOSE_FILE="${{ secrets.COMPOSE_FILE || 'docker-compose.prod.yml' }}"
+            ENV_FILE="${{ secrets.ENV_FILE || '.env.prod' }}"
             cd "${DEPLOY_PATH}"
 
             git fetch origin main
             git reset --hard origin/main
 
-            docker compose -f docker-compose.prod.yml --env-file .env.prod build --pull
-            docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --remove-orphans
+            docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" build --pull
+            docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" up -d --remove-orphans
 
             # Verify API health inside the compose network
             for i in $(seq 1 20); do
-              if docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T api wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+              if docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" exec -T api wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
                 echo "API is healthy."
                 break
               fi

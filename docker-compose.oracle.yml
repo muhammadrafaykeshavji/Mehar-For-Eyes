@@ -1,0 +1,92 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mehar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.oracle}
+      POSTGRES_DB: ${POSTGRES_DB:-mehar}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    expose:
+      - "5432"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mehar} -d ${POSTGRES_DB:-mehar}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-mehar}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mehar}?sslmode=disable
+      API_ADDR: ":8080"
+      UPLOAD_DIR: /data/uploads
+      ALLOW_ORIGIN: ${ALLOW_ORIGIN:?set ALLOW_ORIGIN to your Vercel URL in .env.oracle}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env.oracle}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?set ADMIN_PASSWORD_HASH in .env.oracle}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-off}
+      HF_SPACE_URL: ${HF_SPACE_URL:-https://trellis-community-trellis.hf.space}
+      HF_TOKEN: ${HF_TOKEN:-}
+      PUBLIC_DIR: /data/public
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+    volumes:
+      - uploads:/data/uploads
+      - ./public:/data/public:ro
+    expose:
+      - "8080"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env.oracle}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@meharforeyes.com}
+      XDG_DATA_HOME: /var/lib/caddy
+      XDG_CONFIG_HOME: /etc/caddy/config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.oracle:/etc/caddy/Caddyfile:ro
+      - uploads:/data/uploads:ro
+      - caddy_data:/var/lib/caddy
+      - caddy_config:/etc/caddy/config
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

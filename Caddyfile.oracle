@@ -1,0 +1,47 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	@admin_api path /api/admin/*
+	header @admin_api Cache-Control "no-store"
+
+	@customer_api path /api/customer/*
+	header @customer_api Cache-Control "no-store"
+
+	handle /api/* {
+		request_body {
+			max_size 45MB
+		}
+		reverse_proxy api:8080
+	}
+
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+
+	handle_path /uploads/* {
+		root * /data/uploads
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options "nosniff"
+		file_server
+	}
+
+	handle / {
+		header Content-Type "application/json"
+		respond `{"service":"mehar-api","status":"ok"}` 200
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}

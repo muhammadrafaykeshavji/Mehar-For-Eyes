@@ -34,6 +34,7 @@ yarn-error.log*
 .env*
 !.env.example
 !.env.prod.example
+!.env.oracle.example
 !backend/.env.example
 
 # vercel
