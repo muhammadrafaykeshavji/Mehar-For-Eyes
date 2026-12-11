@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
+import { BrandMark } from "@/components/BrandLogo";
 import { getSiteSettings } from "@/lib/settings";
 
 export async function Footer() {
@@ -22,13 +23,25 @@ export async function Footer() {
       <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-8 lg:py-20">
         <div className="grid gap-10 border-b border-white/12 pb-12 sm:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <p className="font-mono text-[10px] tracking-[0.22em] text-[#82C3FF] uppercase">
-              OPTICAL ATELIER {"//"} {settings.addressCity.toUpperCase()} FLAGSHIP
-            </p>
-            <p className="mt-3 font-display text-3xl tracking-tight text-[#F4F2EC] sm:text-4xl">
-              {settings.shopName}
-            </p>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#CBD2DC]">
+            <div className="flex items-center gap-3.5">
+              <BrandMark
+                variant="dark"
+                title={settings.shopName}
+                className="h-11 w-11 shrink-0"
+              />
+              <div>
+                <p className="font-display text-2xl font-bold tracking-[0.12em] text-[#F4F2EC] uppercase sm:text-3xl">
+                  {settings.shopName}
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 font-mono text-[9.5px] font-semibold tracking-[0.22em] text-[#82C3FF] uppercase">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#7EC0FF]" />
+                  <span>
+                    SAPPHIRE RX LAB · {settings.addressCity.toUpperCase()} FLAGSHIP
+                  </span>
+                </p>
+              </div>
+            </div>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#CBD2DC]">
               {settings.tagline}
             </p>
           </div>

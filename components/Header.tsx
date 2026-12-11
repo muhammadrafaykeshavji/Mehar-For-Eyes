@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { BrandMark } from "@/components/BrandLogo";
 import { HeaderCustomerActions } from "@/components/HeaderCustomerActions";
-import { HeaderNav } from "@/components/HeaderNav";
+import { HeaderNav, HeaderNavFallback } from "@/components/HeaderNav";
 import { getSiteSettings } from "@/lib/settings";
 import { getShopTelHref, tryBuildWhatsAppLink } from "@/lib/whatsapp";
 
@@ -20,27 +21,42 @@ export async function Header() {
       {/* Main Responsive Header Pill */}
       <div className="flex items-center justify-between gap-2.5 sm:gap-4 rounded-full border border-foreground/15 bg-background/90 px-3 py-2 sm:px-6 sm:py-3 shadow-[0_12px_32px_rgba(21,24,30,0.08)] backdrop-blur-xl">
         {/* Left Brand Emblem + Title */}
-        <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
           <Link
             href="/"
-            className="group flex items-center gap-2.5 sm:gap-3.5 focus-visible:outline-none min-w-0"
+            className="group flex min-w-0 items-center gap-2 sm:gap-3.5 focus-visible:outline-none"
           >
-            <span className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#5AA2E6] bg-[#15181E] font-display text-base sm:text-lg font-bold text-[#F4F2EC] italic shadow-[0_4px_14px_rgba(90,162,230,0.35)] transition-transform duration-300 group-hover:scale-105">
-              M
-            </span>
+            <BrandMark
+              variant="adaptive"
+              title={settings.shopName}
+              className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 text-foreground transition-transform duration-300 group-hover:scale-105"
+            />
             <div className="min-w-0">
-              <span className="block truncate font-display text-base sm:text-2xl leading-none font-bold tracking-tight text-foreground">
+              <span className="block truncate font-display text-[14px] leading-none font-bold tracking-[0.1em] text-foreground uppercase sm:text-xl sm:tracking-[0.14em]">
                 {settings.shopName}
               </span>
-              <span className="mt-0.5 sm:mt-1 block truncate font-mono text-[8px] sm:text-[9px] font-semibold tracking-[0.2em] text-accent uppercase">
-                HAUTE OPTIQUE · {settings.addressCity.toUpperCase()}
+              <span className="mt-1 flex items-center gap-1.5 truncate font-mono text-[8px] sm:text-[9px] font-semibold tracking-[0.2em] text-accent uppercase">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5AA2E6]" />
+                <span className="sm:hidden">SAPPHIRE RX LAB</span>
+                <span className="hidden truncate sm:inline">
+                  SAPPHIRE RX LAB · {settings.addressCity.toUpperCase()}
+                </span>
               </span>
             </div>
           </Link>
         </div>
 
         {/* Center Dynamic Pill Navigation (Desktop lg+) */}
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <HeaderNavFallback
+              whatsappHref={whatsappHref}
+              telHref={telHref}
+              shopName={settings.shopName}
+              city={settings.addressCity}
+            />
+          }
+        >
           <HeaderNav
             whatsappHref={whatsappHref}
             telHref={telHref}

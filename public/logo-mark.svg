@@ -1,0 +1,13 @@
+<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="40" cy="40" r="38" fill="#15181E" stroke="#5AA2E6" stroke-width="2.5"/>
+  <g transform="translate(8 8) scale(0.8)">
+    <path d="M12 40C20 23 32 18 48 22" stroke="#7EC0FF" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M68 40C60 57 48 62 32 58" stroke="#7EC0FF" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M13 40C21.5 27.5 30.5 23 40 23C49.5 23 58.5 27.5 67 40C58.5 52.5 49.5 57 40 57C30.5 57 21.5 52.5 13 40Z" stroke="#F4F2EC" stroke-width="3.5" stroke-linejoin="round"/>
+    <line x1="8" y1="40" x2="21" y2="40" stroke="#F4F2EC" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="59" y1="40" x2="72" y2="40" stroke="#F4F2EC" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="40" cy="40" r="10.5" fill="rgba(90,162,230,0.28)" stroke="#F4F2EC" stroke-width="2.8"/>
+    <circle cx="40" cy="40" r="4.2" fill="#F4F2EC"/>
+    <circle cx="43.5" cy="36.5" r="1.8" fill="#7EC0FF"/>
+  </g>
+</svg>

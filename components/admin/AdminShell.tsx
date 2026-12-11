@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { BrandMark } from "@/components/BrandLogo";
 
 interface AdminShellProps {
   children: ReactNode;
@@ -97,10 +98,11 @@ export function AdminShell({ children }: AdminShellProps) {
     "checking" | "authenticated" | "unauthenticated"
   >(pathname === "/admin/login" ? "authenticated" : "checking");
 
-  // Automatically attach X-Admin-Session header from localStorage to /api/admin/* fetches
-  // so VS Code / Antigravity's built-in browser iframe (which blocks HTTP cookies) works seamlessly.
+  // Dev-only: attach X-Admin-Session from localStorage for IDE webview iframes
+  // that block HttpOnly cookies. Production relies on the admin_session cookie alone.
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (process.env.NODE_ENV === "production") return;
     const origFetch = window.fetch.bind(window);
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const urlStr =
@@ -132,13 +134,15 @@ export function AdminShell({ children }: AdminShellProps) {
     if (pathname === "/admin/login") return;
     let active = true;
     async function checkSession() {
-      const token =
-        typeof window !== "undefined"
-          ? window.localStorage.getItem("mehar_admin_token")
-          : null;
       const headers: Record<string, string> = {};
-      if (token) {
-        headers["x-admin-session"] = token;
+      if (
+        process.env.NODE_ENV !== "production" &&
+        typeof window !== "undefined"
+      ) {
+        const token = window.localStorage.getItem("mehar_admin_token");
+        if (token) {
+          headers["x-admin-session"] = token;
+        }
       }
       try {
         const res = await fetch("/api/admin/me", {
@@ -149,7 +153,9 @@ export function AdminShell({ children }: AdminShellProps) {
         if (!res.ok) {
           if (active) {
             setAuthState("unauthenticated");
-            window.localStorage.removeItem("mehar_admin_token");
+            if (process.env.NODE_ENV !== "production") {
+              window.localStorage.removeItem("mehar_admin_token");
+            }
             router.replace("/admin/login");
           }
           return;
@@ -205,10 +211,10 @@ export function AdminShell({ children }: AdminShellProps) {
         <header className="border-b border-foreground/10 bg-surface">
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-bold text-white">
-                M
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#5AA2E6]/40 bg-[#15181E] shadow-sm">
+                <BrandMark variant="dark" className="h-6 w-6" />
               </span>
-              <span className="font-display text-lg text-foreground">
+              <span className="font-display text-lg tracking-wider text-foreground uppercase">
                 Mehar for Eyes
               </span>
               <span className="rounded-md border border-foreground/15 bg-background px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-accent uppercase">
@@ -256,14 +262,20 @@ export function AdminShell({ children }: AdminShellProps) {
   }
 
   async function handleLogout() {
-    const token =
+    const headers: Record<string, string> = {};
+    if (
+      process.env.NODE_ENV !== "production" &&
       typeof window !== "undefined"
-        ? window.localStorage.getItem("mehar_admin_token")
-        : null;
+    ) {
+      const token = window.localStorage.getItem("mehar_admin_token");
+      if (token) {
+        headers["x-admin-session"] = token;
+      }
+    }
     await fetch("/api/admin/logout", {
       method: "POST",
       credentials: "include",
-      headers: token ? { "x-admin-session": token } : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
     }).catch(() => null);
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("mehar_admin_token");
@@ -289,13 +301,13 @@ export function AdminShell({ children }: AdminShellProps) {
           {/* Brand Header */}
           <div className="flex items-center justify-between border-b border-foreground/10 px-5 py-5">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-base font-bold text-white shadow-sm">
-                M
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#5AA2E6]/40 bg-[#15181E] shadow-sm">
+                <BrandMark variant="dark" className="h-7 w-7" />
               </span>
               <div>
                 <Link
                   href="/admin"
-                  className="font-display text-lg leading-none tracking-tight text-foreground"
+                  className="font-display text-base leading-none font-bold tracking-[0.08em] text-foreground uppercase"
                 >
                   Mehar for Eyes
                 </Link>

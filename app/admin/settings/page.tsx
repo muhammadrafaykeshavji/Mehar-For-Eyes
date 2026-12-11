@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { revalidateSettings } from "@/app/admin/actions";
+import { BrandMark } from "@/components/BrandLogo";
 import { HeroCarouselEditor } from "@/components/admin/HeroCarouselEditor";
 import { COUTURE_PRINTS } from "@/components/CoutureBackgroundPrint";
 import { ProductImage } from "@/components/ProductImage";
@@ -1568,18 +1569,14 @@ function AdminSettingsContent() {
                     }}
                     className="sticky top-0 z-20 flex items-center justify-between border-b px-5 py-3.5 backdrop-blur-md"
                   >
-                    <div className="flex items-center gap-2">
-                      <span
-                        style={{
-                          color: activeColors.accentColor,
-                          borderColor: `${activeColors.accentColor}40`,
-                          borderRadius: activeColors.radiusBtn,
-                        }}
-                        className="inline-flex h-6 w-6 items-center justify-center border text-xs font-bold"
-                      >
-                        ◑
-                      </span>
-                      <span className="font-display text-base font-semibold">
+                    <div className="flex items-center gap-2.5">
+                      <BrandMark
+                        inkColor={activeColors.textColor}
+                        accentColor={activeColors.accentColor}
+                        title={form.shopName}
+                        className="h-7 w-7 shrink-0"
+                      />
+                      <span className="font-display text-sm font-bold tracking-[0.1em] uppercase">
                         {form.shopName}
                       </span>
                     </div>

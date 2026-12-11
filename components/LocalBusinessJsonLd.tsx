@@ -18,6 +18,8 @@ export default async function LocalBusinessJsonLd() {
     name: settings.shopName,
     description: settings.metaDescription,
     url: siteConfig.url,
+    logo: `${siteConfig.url}/logo.svg`,
+    image: `${siteConfig.url}/logo-mark.svg`,
     telephone: phone,
     address: {
       "@type": "PostalAddress",
