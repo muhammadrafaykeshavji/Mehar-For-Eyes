@@ -54,7 +54,7 @@ function EditProductContent() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
+      <div className="w-full py-12">
         <p className="text-sm text-foreground/65">Loading product…</p>
       </div>
     );
@@ -62,7 +62,7 @@ function EditProductContent() {
 
   if (error || !product) {
     return (
-      <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
+      <div className="w-full py-12">
         <p className="font-display text-xl text-foreground">
           {error ?? "Product not found"}
         </p>
@@ -83,7 +83,7 @@ export default function EditProductPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
+        <div className="w-full py-12">
           <p className="text-sm text-foreground/65">Loading product…</p>
         </div>
       }

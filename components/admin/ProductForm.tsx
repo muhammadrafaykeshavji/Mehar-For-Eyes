@@ -35,6 +35,44 @@ const FRAME_SHAPES = [
   { value: "geometric", label: "Geometric" },
 ] as const;
 
+function TrashIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+    >
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <line x1="10" y1="11" x2="10" y2="17" />
+      <line x1="14" y1="11" x2="14" y2="17" />
+    </svg>
+  );
+}
+
+function SelectChevron() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/60"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
 type PendingPhoto = {
   key: string;
   file: File;
@@ -332,7 +370,7 @@ export function ProductForm({ initialProduct }: ProductFormProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="w-full">
       <div className="flex items-center justify-between gap-4 border-b border-foreground/10 pb-5">
         <h1 className="font-display text-2xl tracking-tight text-foreground sm:text-3xl">
           {isEdit ? "Edit product" : "Add product"}
@@ -365,381 +403,400 @@ export function ProductForm({ initialProduct }: ProductFormProps) {
 
       <form
         onSubmit={onSubmit}
-        className="mt-6 space-y-6 rounded-xl border border-foreground/15 bg-surface p-5 sm:p-6"
+        className="mt-6 rounded-xl border border-foreground/15 bg-surface p-5 sm:p-6 lg:p-7"
       >
-        {/* Photos section */}
-        <section className="border border-foreground/15 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-lg text-foreground">
-                Photos ({totalImages}/{MAX_IMAGES})
-              </h2>
-              <p className="mt-0.5 text-xs text-foreground/65">
-                First photo is the main cover image.
-              </p>
-            </div>
+        <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="space-y-6 lg:col-span-5">
+            {/* Photos section */}
+            <section className="rounded-xl border border-foreground/15 bg-background/40 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-lg text-foreground">
+                    Photos ({totalImages}/{MAX_IMAGES})
+                  </h2>
+                  <p className="mt-0.5 text-xs text-foreground/65">
+                    First photo is the main cover image.
+                  </p>
+                </div>
 
-            {totalImages < MAX_IMAGES ? (
-              <label className="inline-flex min-h-12 cursor-pointer items-center justify-center border border-accent bg-accent px-4 py-2.5 text-sm font-medium text-background transition-opacity duration-200 hover:opacity-90">
-                <span>Take or choose photos</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/*"
-                  multiple
-                  onChange={onSelectFiles}
-                  className="sr-only"
-                />
-              </label>
+                {totalImages < MAX_IMAGES ? (
+                  <label className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-accent bg-accent px-4 py-2.5 text-sm font-medium text-background transition-opacity duration-200 hover:opacity-90">
+                    <span>Take or choose photos</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/*"
+                      multiple
+                      onChange={onSelectFiles}
+                      className="sr-only"
+                    />
+                  </label>
+                ) : null}
+              </div>
+
+              {savedImages.length > 0 ? (
+                <div className="mt-4">
+                  <p className="text-xs font-medium uppercase tracking-wider text-foreground/55">
+                    Uploaded photos
+                  </p>
+                  <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
+                    {savedImages.map((img, idx) => (
+                      <li
+                        key={img.id}
+                        draggable
+                        onDragStart={() => setDragIndex(idx)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => onDropSaved(idx)}
+                        className="rounded-lg border border-foreground/15 bg-background p-2"
+                      >
+                        <div className="relative aspect-square overflow-hidden rounded-md bg-[#EDE6DC]">
+                          <ProductImage
+                            src={img.thumbPath ?? img.path}
+                            alt={img.alt || name || "Product photo"}
+                            fill
+                            sizes="160px"
+                            className="object-cover"
+                          />
+                          {idx === 0 ? (
+                            <span className="absolute left-1.5 top-1.5 rounded bg-accent px-2 py-0.5 text-[11px] font-medium text-background">
+                              Cover
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-1">
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveSaved(idx, -1)}
+                              aria-label="Move photo earlier"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-foreground/20 text-xs text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === savedImages.length - 1}
+                              onClick={() => moveSaved(idx, 1)}
+                              aria-label="Move photo later"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-foreground/20 text-xs text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                            >
+                              →
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => deleteSavedImage(img)}
+                            aria-label="Delete photo"
+                            title="Delete photo"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-foreground/20 text-foreground/75 transition-colors hover:border-red-500/60 hover:bg-red-500/10 hover:text-red-400"
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {pendingPhotos.length > 0 ? (
+                <div className="mt-4">
+                  <p className="text-xs font-medium uppercase tracking-wider text-foreground/55">
+                    Ready to upload on Save
+                  </p>
+                  <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
+                    {pendingPhotos.map((item, idx) => (
+                      <li
+                        key={item.key}
+                        className="rounded-lg border border-foreground/15 bg-background p-2"
+                      >
+                        <div className="relative aspect-square overflow-hidden rounded-md bg-[#EDE6DC]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.previewUrl}
+                            alt="New upload preview"
+                            className="h-full w-full object-cover"
+                          />
+                          {savedImages.length === 0 && idx === 0 ? (
+                            <span className="absolute left-1.5 top-1.5 rounded bg-accent px-2 py-0.5 text-[11px] font-medium text-background">
+                              Cover
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-1">
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => movePending(idx, -1)}
+                              aria-label="Move photo earlier"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-foreground/20 text-xs text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === pendingPhotos.length - 1}
+                              onClick={() => movePending(idx, 1)}
+                              aria-label="Move photo later"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-foreground/20 text-xs text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                            >
+                              →
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removePending(item.key)}
+                            aria-label="Remove photo"
+                            title="Remove photo"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-foreground/20 text-foreground/75 transition-colors hover:border-red-500/60 hover:bg-red-500/10 hover:text-red-400"
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </section>
+
+            {isEdit && initialProduct ? (
+              <ProductModelPanel
+                productId={initialProduct.id}
+                hasPhotos={savedImages.length > 0}
+              />
             ) : null}
           </div>
 
-          {savedImages.length > 0 ? (
-            <div className="mt-4">
-              <p className="text-xs font-medium uppercase tracking-wider text-foreground/55">
-                Uploaded photos
-              </p>
-              <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {savedImages.map((img, idx) => (
-                  <li
-                    key={img.id}
-                    draggable
-                    onDragStart={() => setDragIndex(idx)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => onDropSaved(idx)}
-                    className="border border-foreground/15 bg-background p-2"
-                  >
-                    <div className="relative aspect-square overflow-hidden bg-[#EDE6DC]">
-                      <ProductImage
-                        src={img.thumbPath ?? img.path}
-                        alt={img.alt || name || "Product photo"}
-                        fill
-                        sizes="160px"
-                        className="object-cover"
-                      />
-                      {idx === 0 ? (
-                        <span className="absolute left-1.5 top-1.5 bg-accent px-2 py-0.5 text-[11px] font-medium text-background">
-                          Cover
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-1">
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => moveSaved(idx, -1)}
-                          aria-label="Move photo earlier"
-                          className="min-h-9 min-w-9 border border-foreground/20 px-2 text-xs text-foreground disabled:opacity-35"
-                        >
-                          ←
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === savedImages.length - 1}
-                          onClick={() => moveSaved(idx, 1)}
-                          aria-label="Move photo later"
-                          className="min-h-9 min-w-9 border border-foreground/20 px-2 text-xs text-foreground disabled:opacity-35"
-                        >
-                          →
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteSavedImage(img)}
-                        className="min-h-9 border border-foreground/20 px-2 text-xs text-foreground/80 hover:border-accent hover:text-accent"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+          <div className="space-y-5 lg:col-span-7">
+            {/* Product fields */}
+            <div>
+              <label
+                htmlFor="field-name"
+                className="block text-sm font-medium text-foreground"
+              >
+                Product name *
+              </label>
+              <input
+                id="field-name"
+                type="text"
+                required
+                placeholder="e.g. Classic Gold Aviator"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-2 block min-h-12 w-full rounded-lg border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              />
             </div>
-          ) : null}
 
-          {pendingPhotos.length > 0 ? (
-            <div className="mt-4">
-              <p className="text-xs font-medium uppercase tracking-wider text-foreground/55">
-                Ready to upload on Save
-              </p>
-              <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {pendingPhotos.map((item, idx) => (
-                  <li
-                    key={item.key}
-                    className="border border-foreground/15 bg-background p-2"
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="field-category"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Category *
+                </label>
+                <div className="relative mt-2">
+                  <select
+                    id="field-category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="block min-h-12 w-full appearance-none rounded-lg border border-foreground/20 bg-background pl-4 pr-10 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
-                    <div className="relative aspect-square overflow-hidden bg-[#EDE6DC]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.previewUrl}
-                        alt="New upload preview"
-                        className="h-full w-full object-cover"
-                      />
-                      {savedImages.length === 0 && idx === 0 ? (
-                        <span className="absolute left-1.5 top-1.5 bg-accent px-2 py-0.5 text-[11px] font-medium text-background">
-                          Cover
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-1">
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => movePending(idx, -1)}
-                          aria-label="Move photo earlier"
-                          className="min-h-9 min-w-9 border border-foreground/20 px-2 text-xs text-foreground disabled:opacity-35"
-                        >
-                          ←
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === pendingPhotos.length - 1}
-                          onClick={() => movePending(idx, 1)}
-                          aria-label="Move photo later"
-                          className="min-h-9 min-w-9 border border-foreground/20 px-2 text-xs text-foreground disabled:opacity-35"
-                        >
-                          →
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removePending(item.key)}
-                        className="min-h-9 border border-foreground/20 px-2 text-xs text-foreground/80 hover:border-accent hover:text-accent"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    {CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <SelectChevron />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="field-gender"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Gender *
+                </label>
+                <div className="relative mt-2">
+                  <select
+                    id="field-gender"
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    className="block min-h-12 w-full appearance-none rounded-lg border border-foreground/20 bg-background pl-4 pr-10 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    {GENDERS.map((g) => (
+                      <option key={g.value} value={g.value}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </select>
+                  <SelectChevron />
+                </div>
+              </div>
             </div>
-          ) : null}
-        </section>
 
-        {isEdit && initialProduct ? (
-          <ProductModelPanel
-            productId={initialProduct.id}
-            hasPhotos={savedImages.length > 0}
-          />
-        ) : null}
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="field-brand"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Brand
+                </label>
+                <input
+                  id="field-brand"
+                  type="text"
+                  placeholder="e.g. Ray-Ban"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  className="mt-2 block min-h-12 w-full rounded-lg border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                />
+              </div>
 
-        {/* Product fields */}
-        <div>
-          <label
-            htmlFor="field-name"
-            className="block text-sm font-medium text-foreground"
-          >
-            Product name *
-          </label>
-          <input
-            id="field-name"
-            type="text"
-            required
-            placeholder="e.g. Classic Gold Aviator"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          />
-        </div>
+              <div>
+                <label
+                  htmlFor="field-shape"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Frame shape
+                </label>
+                <div className="relative mt-2">
+                  <select
+                    id="field-shape"
+                    value={frameShape}
+                    onChange={(e) => setFrameShape(e.target.value)}
+                    className="block min-h-12 w-full appearance-none rounded-lg border border-foreground/20 bg-background pl-4 pr-10 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    {FRAME_SHAPES.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                  <SelectChevron />
+                </div>
+              </div>
+            </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="field-category"
-              className="block text-sm font-medium text-foreground"
-            >
-              Category *
-            </label>
-            <select
-              id="field-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            <div className="grid gap-5 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="field-material"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Material
+                </label>
+                <input
+                  id="field-material"
+                  type="text"
+                  placeholder="e.g. Metal, Acetate"
+                  value={material}
+                  onChange={(e) => setMaterial(e.target.value)}
+                  className="mt-2 block min-h-12 w-full rounded-lg border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="field-color"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Color
+                </label>
+                <input
+                  id="field-color"
+                  type="text"
+                  placeholder="e.g. Gold, Black"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="mt-2 block min-h-12 w-full rounded-lg border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="field-price"
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Price (PKR, optional)
+                </label>
+                <input
+                  id="field-price"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  placeholder="Leave blank if hidden"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className="mt-2 block min-h-12 w-full rounded-lg border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="field-description"
+                className="block text-sm font-medium text-foreground"
+              >
+                Description
+              </label>
+              <textarea
+                id="field-description"
+                rows={3}
+                placeholder="Frame notes, lens options, or fit details."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="mt-2 block w-full rounded-lg border border-foreground/20 bg-background p-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-foreground/20 px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={inStock}
+                  onChange={(e) => setInStock(e.target.checked)}
+                  className="h-5 w-5 accent-accent"
+                />
+                <span className="text-base font-medium text-foreground">
+                  In stock
+                </span>
+              </label>
+
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-foreground/20 px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  className="h-5 w-5 accent-accent"
+                />
+                <span className="text-base font-medium text-foreground">
+                  Featured on home page
+                </span>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex min-h-12 flex-1 items-center justify-center rounded-lg border border-accent bg-accent px-6 py-3 text-base font-medium text-background transition-opacity duration-200 hover:opacity-90 disabled:opacity-50"
+              >
+                {saving ? "Saving…" : isEdit ? "Save changes" : "Create product"}
+              </button>
+              <Link
+                href="/admin"
+                className="inline-flex min-h-12 items-center justify-center rounded-lg border border-foreground/20 px-5 py-3 text-base text-foreground transition-colors hover:border-foreground/40"
+              >
+                Cancel
+              </Link>
+            </div>
           </div>
-
-          <div>
-            <label
-              htmlFor="field-gender"
-              className="block text-sm font-medium text-foreground"
-            >
-              Gender *
-            </label>
-            <select
-              id="field-gender"
-              value={gender}
-              onChange={(e) => setGender(e.target.value)}
-              className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {GENDERS.map((g) => (
-                <option key={g.value} value={g.value}>
-                  {g.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="field-brand"
-              className="block text-sm font-medium text-foreground"
-            >
-              Brand
-            </label>
-            <input
-              id="field-brand"
-              type="text"
-              placeholder="e.g. Ray-Ban"
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="field-shape"
-              className="block text-sm font-medium text-foreground"
-            >
-              Frame shape
-            </label>
-            <select
-              id="field-shape"
-              value={frameShape}
-              onChange={(e) => setFrameShape(e.target.value)}
-              className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {FRAME_SHAPES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-3">
-          <div>
-            <label
-              htmlFor="field-material"
-              className="block text-sm font-medium text-foreground"
-            >
-              Material
-            </label>
-            <input
-              id="field-material"
-              type="text"
-              placeholder="e.g. Metal, Acetate"
-              value={material}
-              onChange={(e) => setMaterial(e.target.value)}
-              className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="field-color"
-              className="block text-sm font-medium text-foreground"
-            >
-              Color
-            </label>
-            <input
-              id="field-color"
-              type="text"
-              placeholder="e.g. Gold, Black"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="field-price"
-              className="block text-sm font-medium text-foreground"
-            >
-              Price (PKR, optional)
-            </label>
-            <input
-              id="field-price"
-              type="number"
-              inputMode="numeric"
-              min="0"
-              step="1"
-              placeholder="Leave blank if hidden"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="mt-2 block min-h-12 w-full border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="field-description"
-            className="block text-sm font-medium text-foreground"
-          >
-            Description
-          </label>
-          <textarea
-            id="field-description"
-            rows={3}
-            placeholder="Frame notes, lens options, or fit details."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="mt-2 block w-full border border-foreground/20 bg-background p-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex min-h-12 cursor-pointer items-center gap-3 border border-foreground/20 px-4 py-3">
-            <input
-              type="checkbox"
-              checked={inStock}
-              onChange={(e) => setInStock(e.target.checked)}
-              className="h-5 w-5 accent-[#5A2E1F]"
-            />
-            <span className="text-base font-medium text-foreground">
-              In stock
-            </span>
-          </label>
-
-          <label className="flex min-h-12 cursor-pointer items-center gap-3 border border-foreground/20 px-4 py-3">
-            <input
-              type="checkbox"
-              checked={featured}
-              onChange={(e) => setFeatured(e.target.checked)}
-              className="h-5 w-5 accent-[#5A2E1F]"
-            />
-            <span className="text-base font-medium text-foreground">
-              Featured on home page
-            </span>
-          </label>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex min-h-12 flex-1 items-center justify-center border border-accent bg-accent px-6 py-3 text-base font-medium text-background transition-opacity duration-200 hover:opacity-90 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Create product"}
-          </button>
-          <Link
-            href="/admin"
-            className="inline-flex min-h-12 items-center justify-center border border-foreground/20 px-5 py-3 text-base text-foreground"
-          >
-            Cancel
-          </Link>
         </div>
       </form>
     </div>
