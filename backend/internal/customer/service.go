@@ -213,7 +213,9 @@ func (s *Service) Login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "customer portal is currently disabled")
 		return
 	}
-	if !s.limiter.Allow(s.clientIP(r)) {
+	ip := s.clientIP(r)
+	// Only failed attempts consume the budget so successful logins are not locked out.
+	if s.limiter.Blocked(ip) {
 		w.Header().Set("Retry-After", "900")
 		writeError(w, http.StatusTooManyRequests, "too many login attempts, try again later")
 		return
@@ -248,6 +250,7 @@ func (s *Service) Login(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			_, _ = auth.VerifyPassword(req.Password, dummyArgon2Hash)
+			_ = s.limiter.RecordFailure(ip)
 			writeError(w, http.StatusUnauthorized, "invalid email or password")
 			return
 		}
@@ -257,6 +260,7 @@ func (s *Service) Login(w http.ResponseWriter, r *http.Request) {
 
 	ok, err := auth.VerifyPassword(req.Password, storedHash)
 	if err != nil || !ok {
+		_ = s.limiter.RecordFailure(ip)
 		writeError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}

@@ -250,9 +250,16 @@ export function ProductGallery({
         {/* Bottom Floating Hint + Virtual Try-On Trigger */}
         <div className="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
           <span className="rounded-full border border-foreground/15 bg-background/90 px-3 py-1 text-center font-mono text-[9px] sm:text-[9.5px] font-semibold tracking-wider text-foreground/75 uppercase backdrop-blur-md">
-            {zoomLevel > 1
-              ? "Drag image to pan · Click Reset for 100%"
-              : "Hover for 2.6× Loupe · Or use + / − Zoom"}
+            {zoomLevel > 1 ? (
+              "Drag image to pan · Click Reset for 100%"
+            ) : (
+              <>
+                <span className="sm:hidden">Tap + / − to zoom · Loupe on desktop</span>
+                <span className="hidden sm:inline">
+                  Hover for 2.6× Loupe · Or use + / − Zoom
+                </span>
+              </>
+            )}
           </span>
 
           {showTryOn ? (

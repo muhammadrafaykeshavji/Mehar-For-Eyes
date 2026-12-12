@@ -29,6 +29,52 @@ interface HeaderNavProps {
   city?: string;
 }
 
+function isItemActive(
+  match: (typeof navItems)[number]["match"],
+  pathname: string,
+  category: string | null,
+) {
+  if (match === "home") {
+    return pathname === "/";
+  }
+  if (match === "all") {
+    return (
+      (pathname === "/collection" && !category) ||
+      (pathname.startsWith("/collection/") && pathname !== "/collection")
+    );
+  }
+  if (match === "eyeglasses") {
+    return pathname === "/collection" && category === "eyeglasses";
+  }
+  if (match === "sunglasses") {
+    return pathname === "/collection" && category === "sunglasses";
+  }
+  if (match === "about") {
+    return pathname.startsWith("/about");
+  }
+  return false;
+}
+
+/** Suspense fallback: same chrome as HeaderNav, no useSearchParams (avoids hydration mismatch). */
+export function HeaderNavFallback({
+  whatsappHref,
+  telHref,
+  shopName = "Mehar for Eyes",
+  city = "Karachi",
+}: HeaderNavProps) {
+  return (
+    <HeaderNavChrome
+      whatsappHref={whatsappHref}
+      telHref={telHref}
+      shopName={shopName}
+      city={city}
+      pathname="/"
+      category={null}
+      disableActive
+    />
+  );
+}
+
 export function HeaderNav({
   whatsappHref,
   telHref,
@@ -38,9 +84,34 @@ export function HeaderNav({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const category = searchParams.get("category");
+
+  return (
+    <HeaderNavChrome
+      whatsappHref={whatsappHref}
+      telHref={telHref}
+      shopName={shopName}
+      city={city}
+      pathname={pathname}
+      category={category}
+    />
+  );
+}
+
+function HeaderNavChrome({
+  whatsappHref,
+  telHref,
+  shopName,
+  city,
+  pathname,
+  category,
+  disableActive = false,
+}: HeaderNavProps & {
+  pathname: string;
+  category: string | null;
+  disableActive?: boolean;
+}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Lock body scroll when mobile menu is open
   useEffect(() => {
     if (mobileMenuOpen) {
       const prev = document.body.style.overflow;
@@ -51,35 +122,14 @@ export function HeaderNav({
     }
   }, [mobileMenuOpen]);
 
-  const isItemActive = (match: (typeof navItems)[number]["match"]) => {
-    if (match === "home") {
-      return pathname === "/";
-    }
-    if (match === "all") {
-      return (
-        (pathname === "/collection" && !category) ||
-        (pathname.startsWith("/collection/") && pathname !== "/collection")
-      );
-    }
-    if (match === "eyeglasses") {
-      return pathname === "/collection" && category === "eyeglasses";
-    }
-    if (match === "sunglasses") {
-      return pathname === "/collection" && category === "sunglasses";
-    }
-    if (match === "about") {
-      return pathname.startsWith("/about");
-    }
-    return false;
-  };
-
   return (
     <>
       {/* 1. Desktop Inline Pill Nav (lg+) */}
       <nav aria-label="Primary Desktop" className="hidden lg:block">
         <ul className="flex items-center gap-1">
           {navItems.map((item) => {
-            const active = isItemActive(item.match);
+            const active =
+              !disableActive && isItemActive(item.match, pathname, category);
             return (
               <li key={item.href}>
                 <Link
@@ -110,7 +160,9 @@ export function HeaderNav({
         type="button"
         onClick={() => setMobileMenuOpen((v) => !v)}
         aria-expanded={mobileMenuOpen}
-        aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+        aria-label={
+          mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+        }
         className="flex h-9 w-9 items-center justify-center rounded-full border border-foreground/20 bg-background/90 text-foreground transition hover:border-accent hover:text-accent lg:hidden"
       >
         {mobileMenuOpen ? (
@@ -132,15 +184,17 @@ export function HeaderNav({
           aria-label="Mobile Navigation"
           className="fixed inset-0 top-[72px] z-50 flex flex-col bg-[#15181E]/95 p-5 text-[#F4F2EC] backdrop-blur-2xl lg:hidden"
         >
-          <div className="flex flex-col justify-between flex-1 overflow-y-auto pb-8">
+          <div className="flex flex-1 flex-col justify-between overflow-y-auto pb-8">
             <div>
-              <p className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#82C3FF] uppercase border-b border-white/10 pb-3">
+              <p className="border-b border-white/10 pb-3 font-mono text-[10px] font-bold tracking-[0.22em] text-[#82C3FF] uppercase">
                 MEHAR OPTIQUE // DIRECTORY
               </p>
 
               <ul className="mt-4 space-y-2">
                 {navItems.map((item) => {
-                  const active = isItemActive(item.match);
+                  const active =
+                    !disableActive &&
+                    isItemActive(item.match, pathname, category);
                   return (
                     <li key={item.href}>
                       <Link
@@ -168,8 +222,7 @@ export function HeaderNav({
               </ul>
             </div>
 
-            {/* Quick Contact & WhatsApp Actions inside Drawer */}
-            <div className="mt-8 border-t border-white/10 pt-5 space-y-3">
+            <div className="mt-8 space-y-3 border-t border-white/10 pt-5">
               <p className="font-mono text-[9.5px] tracking-[0.2em] text-[#9FB1C6] uppercase">
                 CUSTOMER PORTAL &amp; ASSISTANCE
               </p>
@@ -200,11 +253,11 @@ export function HeaderNav({
                   href={telHref}
                   className="flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 py-3 font-mono text-xs font-semibold tracking-wider text-[#F4F2EC] uppercase transition hover:bg-white/20"
                 >
-                  <span>📞 Call {city} Flagship Desk</span>
+                  <span>Call {city} Flagship Desk</span>
                 </a>
               ) : null}
 
-              <p className="text-center font-mono text-[9px] text-[#9FB1C6] tracking-wider uppercase pt-2">
+              <p className="pt-2 text-center font-mono text-[9px] tracking-wider text-[#9FB1C6] uppercase">
                 {shopName} · Haute Optique · {city}, Pakistan
               </p>
             </div>

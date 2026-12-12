@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
           `${apiOrigin}/api/products/${encodeURIComponent(slug)}`,
           {
             method: "GET",
-            cache: "no-store",
+            next: { revalidate: 60 },
           },
         );
         if (res.status === 404) {
@@ -39,11 +39,17 @@ export async function proxy(request: NextRequest) {
   const isLoginPage = pathname === "/admin/login";
   const sessionCookie = request.cookies.get("admin_session")?.value;
 
-  // When running inside VS Code / Antigravity's built-in browser iframe,
-  // Chromium blocks third-party HTTP cookies. Let AdminShell verify the session
-  // on the client via /api/admin/me using the X-Admin-Session header fallback.
+  // Always require a session cookie for admin UI. Optional escape hatch for
+  // IDE webview iframes that block third-party cookies (AdminShell then
+  // verifies via /api/admin/me + X-Admin-Session in non-production).
   if (!sessionCookie) {
-    if (!isLoginPage && process.env.NODE_ENV === "production") {
+    if (
+      !isLoginPage &&
+      process.env.ADMIN_ALLOW_COOKIELESS_UI === "1"
+    ) {
+      return NextResponse.next();
+    }
+    if (!isLoginPage) {
       return NextResponse.redirect(new URL("/admin/login", request.url));
     }
     return NextResponse.next();

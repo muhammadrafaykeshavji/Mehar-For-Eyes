@@ -5,7 +5,7 @@ import { CollectionProductCard } from "@/components/CollectionProductCard";
 import { ProductDetailSkeleton } from "@/components/PageSkeletons";
 import { ProductGallery } from "@/components/ProductGallery";
 import { ProductRxConfigurator } from "@/components/ProductRxConfigurator";
-import { ProductWhatsAppButton } from "@/components/ProductWhatsAppButton";
+import { MobileProductStickyBar } from "@/components/MobileProductStickyBar";
 import { WishlistButton } from "@/components/WishlistButton";
 import {
   formatSpecLabel,
@@ -82,7 +82,7 @@ async function ProductDetail({
   ] as const;
 
   return (
-    <div className="pb-20 lg:pb-0">
+    <div className="pb-32 lg:pb-0">
       {/* Section 1: Main Product Stage on Off-White Printed Canvas */}
       <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-16 sm:px-8 sm:pt-12 lg:pb-20">
         <Link
@@ -215,12 +215,8 @@ async function ProductDetail({
         </section>
       ) : null}
 
-      {/* Mobile sticky WhatsApp bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-foreground/15 bg-background/95 px-4 py-3 backdrop-blur-md lg:hidden">
-        <div className="mx-auto w-full max-w-6xl">
-          <ProductWhatsAppButton href={order.href} label={order.label} />
-        </div>
-      </div>
+      {/* Mobile sticky WhatsApp — auto-hides while in-page CTA is visible */}
+      <MobileProductStickyBar href={order.href} label={order.label} />
     </div>
   );
 }

@@ -59,7 +59,9 @@ type loginRequest struct {
 }
 
 func (s *Service) Login(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.Allow(s.clientIP(r)) {
+	ip := s.clientIP(r)
+	// Only failed attempts consume the budget so successful logins are not locked out.
+	if s.limiter.Blocked(ip) {
 		w.Header().Set("Retry-After", "900")
 		writeError(w, http.StatusTooManyRequests, "too many login attempts, try again later")
 		return
@@ -78,6 +80,7 @@ func (s *Service) Login(w http.ResponseWriter, r *http.Request) {
 		[]byte(strings.ToLower(s.cfg.AdminEmail))) == 1
 	passOK, _ := VerifyPassword(req.Password, s.cfg.AdminPasswordHash)
 	if !emailOK || !passOK {
+		_ = s.limiter.RecordFailure(ip)
 		writeError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}

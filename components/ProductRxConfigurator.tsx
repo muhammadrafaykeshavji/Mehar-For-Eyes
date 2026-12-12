@@ -159,7 +159,10 @@ export function ProductRxConfigurator({
       </div>
 
       {/* Total Price Summary & WhatsApp Order CTA */}
-      <div className="mt-4 sm:mt-5 flex flex-col justify-between gap-3.5 sm:gap-4 rounded-xl bg-[#15181E] p-3.5 sm:p-4 text-[#F4F2EC] sm:flex-row sm:items-center">
+      <div
+        data-pdp-cta
+        className="mt-4 sm:mt-5 flex scroll-mb-28 flex-col justify-between gap-3.5 sm:gap-4 rounded-xl bg-[#15181E] p-3.5 sm:p-4 text-[#F4F2EC] sm:flex-row sm:items-center"
+      >
         <div>
           <p className="font-mono text-[9px] sm:text-[9.5px] tracking-[0.18em] text-[#82C3FF] uppercase">
             ESTIMATED FITTED TOTAL

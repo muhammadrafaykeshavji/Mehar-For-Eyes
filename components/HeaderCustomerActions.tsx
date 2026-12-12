@@ -63,9 +63,11 @@ export function HeaderCustomerActions() {
       ) : (
         <Link
           href="/account/login"
-          className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border border-foreground/15 bg-background px-2.5 sm:px-3.5 font-mono text-[10px] sm:text-[11px] font-semibold tracking-wider text-foreground uppercase transition hover:border-[#5AA2E6] hover:text-accent"
+          aria-label="Sign in to customer portal"
+          className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border border-foreground/15 bg-background px-2 sm:px-3.5 font-mono text-[10px] sm:text-[11px] font-semibold tracking-wider text-foreground uppercase transition hover:border-[#5AA2E6] hover:text-accent"
         >
-          <span>Sign In</span>
+          <span className="min-[400px]:hidden">In</span>
+          <span className="hidden min-[400px]:inline">Sign In</span>
         </Link>
       )}
     </div>

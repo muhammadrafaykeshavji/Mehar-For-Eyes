@@ -34,7 +34,12 @@ export default function AdminLoginPage() {
         return;
       }
 
-      if (body.token && typeof window !== "undefined") {
+      // Dev-only token from BFF for IDE webviews that block cookies.
+      if (
+        process.env.NODE_ENV !== "production" &&
+        body.token &&
+        typeof window !== "undefined"
+      ) {
         window.localStorage.setItem("mehar_admin_token", body.token);
       }
 

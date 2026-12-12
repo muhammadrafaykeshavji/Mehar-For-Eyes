@@ -83,7 +83,7 @@ export default function WhatsAppFloat({
     if (!whatsappHref) return null;
     return (
       <div
-        className={`fixed right-3 z-50 sm:right-5 ${isProductDetail ? "bottom-20 lg:bottom-5" : "bottom-3 sm:bottom-5"
+        className={`fixed right-3 z-50 sm:right-5 ${isProductDetail ? "bottom-28 lg:bottom-5" : "bottom-3 sm:bottom-5"
           }`}
       >
         <a
@@ -186,7 +186,7 @@ export default function WhatsAppFloat({
 
   return (
     <div
-      className={`fixed right-3 z-40 flex flex-col items-end gap-2.5 sm:right-5 ${isProductDetail ? "bottom-24 lg:bottom-5" : "bottom-3 sm:bottom-5"
+      className={`fixed right-3 z-40 flex flex-col items-end gap-2.5 sm:right-5 ${isProductDetail ? "bottom-32 lg:bottom-5" : "bottom-3 sm:bottom-5"
         }`}
     >
       {open ? (
