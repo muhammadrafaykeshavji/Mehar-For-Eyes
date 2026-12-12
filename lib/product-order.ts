@@ -43,3 +43,17 @@ export function formatSpecLabel(value: string): string {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
+
+export const LOW_STOCK_THRESHOLD = 3;
+
+export function isLowStock(product: {
+  inStock: boolean;
+  stockQuantity?: number | null;
+}): boolean {
+  return (
+    product.inStock &&
+    typeof product.stockQuantity === "number" &&
+    product.stockQuantity > 0 &&
+    product.stockQuantity <= LOW_STOCK_THRESHOLD
+  );
+}

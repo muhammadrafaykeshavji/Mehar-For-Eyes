@@ -34,21 +34,30 @@ LIMIT 4;
 -- name: CreateProduct :one
 INSERT INTO products (
     slug, name, brand, category, gender, frame_shape, material, color,
-    price, description, in_stock, featured, sort_order
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    price, description, in_stock, stock_quantity, featured, sort_order
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 RETURNING *;
 
 -- name: UpdateProduct :one
 UPDATE products SET
     slug = $2, name = $3, brand = $4, category = $5, gender = $6,
     frame_shape = $7, material = $8, color = $9, price = $10,
-    description = $11, in_stock = $12, featured = $13, sort_order = $14,
+    description = $11, in_stock = $12, stock_quantity = $13,
+    featured = $14, sort_order = $15,
     updated_at = now()
 WHERE id = $1
 RETURNING *;
 
 -- name: UpdateProductStock :one
-UPDATE products SET in_stock = $2, updated_at = now() WHERE id = $1 RETURNING *;
+UPDATE products
+SET in_stock = $2,
+    stock_quantity = CASE
+        WHEN $2 = TRUE AND stock_quantity = 0 THEN NULL
+        ELSE stock_quantity
+    END,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
 
 -- name: UpdateProductFeatured :one
 UPDATE products SET featured = $2, updated_at = now() WHERE id = $1 RETURNING *;

@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"mehar/backend/internal/db/sqlcgen"
 )
@@ -94,6 +95,27 @@ func TestValidation(t *testing.T) {
 	if err := negPrice.NormalizeAndValidate(); err == nil {
 		t.Error("expected negative price to fail")
 	}
+
+	negStock := valid()
+	sqNeg := int32(-1)
+	negStock.StockQuantity = &sqNeg
+	if err := negStock.NormalizeAndValidate(); err == nil {
+		t.Error("expected negative stockQuantity to fail")
+	}
+
+	zeroStock := valid()
+	sqZero := int32(0)
+	zeroStock.StockQuantity = &sqZero
+	if err := zeroStock.NormalizeAndValidate(); err != nil {
+		t.Errorf("expected 0 stockQuantity to pass, got %v", err)
+	}
+
+	posStock := valid()
+	sqPos := int32(5)
+	posStock.StockQuantity = &sqPos
+	if err := posStock.NormalizeAndValidate(); err != nil {
+		t.Errorf("expected positive stockQuantity to pass, got %v", err)
+	}
 }
 
 type fakeStore struct {
@@ -154,10 +176,11 @@ func (f *fakeStore) CreateProduct(_ context.Context, arg sqlcgen.CreateProductPa
 		Material:    arg.Material,
 		Color:       arg.Color,
 		Price:       arg.Price,
-		Description: arg.Description,
-		InStock:     arg.InStock,
-		Featured:    arg.Featured,
-		SortOrder:   arg.SortOrder,
+		Description:   arg.Description,
+		InStock:       arg.InStock,
+		StockQuantity: arg.StockQuantity,
+		Featured:      arg.Featured,
+		SortOrder:     arg.SortOrder,
 	}
 	f.byID[p.ID] = p
 	f.bySlug[p.Slug] = p.ID
@@ -170,20 +193,21 @@ func (f *fakeStore) UpdateProduct(_ context.Context, arg sqlcgen.UpdateProductPa
 	}
 	delete(f.bySlug, old.Slug)
 	p := sqlcgen.Product{
-		ID:          arg.ID,
-		Slug:        arg.Slug,
-		Name:        arg.Name,
-		Brand:       arg.Brand,
-		Category:    arg.Category,
-		Gender:      arg.Gender,
-		FrameShape:  arg.FrameShape,
-		Material:    arg.Material,
-		Color:       arg.Color,
-		Price:       arg.Price,
-		Description: arg.Description,
-		InStock:     arg.InStock,
-		Featured:    arg.Featured,
-		SortOrder:   arg.SortOrder,
+		ID:            arg.ID,
+		Slug:          arg.Slug,
+		Name:          arg.Name,
+		Brand:         arg.Brand,
+		Category:      arg.Category,
+		Gender:        arg.Gender,
+		FrameShape:    arg.FrameShape,
+		Material:      arg.Material,
+		Color:         arg.Color,
+		Price:         arg.Price,
+		Description:   arg.Description,
+		InStock:       arg.InStock,
+		StockQuantity: arg.StockQuantity,
+		Featured:      arg.Featured,
+		SortOrder:     arg.SortOrder,
 	}
 	f.byID[p.ID] = p
 	f.bySlug[p.Slug] = p.ID
@@ -195,6 +219,9 @@ func (f *fakeStore) UpdateProductStock(_ context.Context, arg sqlcgen.UpdateProd
 		return sqlcgen.Product{}, pgx.ErrNoRows
 	}
 	p.InStock = arg.InStock
+	if arg.InStock && p.StockQuantity.Valid && p.StockQuantity.Int32 == 0 {
+		p.StockQuantity = pgtype.Int4{}
+	}
 	f.byID[p.ID] = p
 	return p, nil
 }

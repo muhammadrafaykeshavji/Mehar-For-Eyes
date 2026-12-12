@@ -17,6 +17,7 @@ import {
   type Prescription,
   type WishlistItem,
 } from "@/lib/customer-types";
+import { isLowStock } from "@/lib/product-order";
 
 type TabId =
   | "overview"
@@ -459,6 +460,15 @@ function AccountPortalInner() {
                           sizes="(max-width: 640px) 100vw, 33vw"
                           className="object-cover transition-transform duration-500 group-hover:scale-105"
                         />
+                        {!item.inStock ? (
+                          <span className="absolute top-2.5 left-2.5 rounded-full border border-white/15 bg-[#15181E]/90 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white/85 uppercase backdrop-blur-md">
+                            Out of Stock
+                          </span>
+                        ) : isLowStock(item) ? (
+                          <span className="absolute top-2.5 left-2.5 rounded-full border border-amber-400/50 bg-amber-500/95 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-slate-950 uppercase shadow-sm backdrop-blur-md">
+                            Low Stock · Only {item.stockQuantity} left
+                          </span>
+                        ) : null}
                       </div>
                       <div className="p-4">
                         <p className="font-mono text-[10px] tracking-wider text-foreground/55 uppercase">

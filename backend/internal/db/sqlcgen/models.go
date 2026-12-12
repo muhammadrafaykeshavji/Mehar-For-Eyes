@@ -26,12 +26,13 @@ type Product struct {
 	Material    string             `json:"material"`
 	Color       string             `json:"color"`
 	Price       pgtype.Int4        `json:"price"`
-	Description string             `json:"description"`
-	InStock     bool               `json:"in_stock"`
-	Featured    bool               `json:"featured"`
-	SortOrder   int32              `json:"sort_order"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	Description   string             `json:"description"`
+	InStock       bool               `json:"in_stock"`
+	Featured      bool               `json:"featured"`
+	SortOrder     int32              `json:"sort_order"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	StockQuantity pgtype.Int4        `json:"stock_quantity"`
 }
 
 type ProductImage struct {

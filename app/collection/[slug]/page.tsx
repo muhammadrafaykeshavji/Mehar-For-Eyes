@@ -10,6 +10,7 @@ import { WishlistButton } from "@/components/WishlistButton";
 import {
   formatSpecLabel,
   getProductWhatsAppOrder,
+  isLowStock,
 } from "@/lib/product-order";
 import {
   getProductBySlug,
@@ -69,6 +70,15 @@ async function ProductDetail({
     shopName: settings.shopName,
   });
 
+  const lowStock = isLowStock(product);
+  const availabilityLabel = !product.inStock
+    ? "Out of Stock"
+    : lowStock
+      ? `Low Stock (${product.stockQuantity} left)`
+      : typeof product.stockQuantity === "number"
+        ? `In Stock (${product.stockQuantity} pcs)`
+        : "In Stock";
+
   const specs = [
     { label: "Category", value: product.category },
     { label: "Department", value: product.gender },
@@ -77,7 +87,7 @@ async function ProductDetail({
     { label: "Colorway", value: product.color },
     {
       label: "Availability",
-      value: product.inStock ? "In Stock" : "Made to Order",
+      value: availabilityLabel,
     },
   ] as const;
 
@@ -117,12 +127,18 @@ async function ProductDetail({
                   <WishlistButton productId={product.id} variant="pill" />
                   <span
                     className={`rounded-full px-3 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                      product.inStock
-                        ? "bg-[#D8ECFF] text-[#2B6CB0]"
-                        : "bg-foreground/10 text-foreground/60"
+                      !product.inStock
+                        ? "bg-foreground/10 text-foreground/60"
+                        : lowStock
+                          ? "border border-amber-500/40 bg-amber-500/15 text-amber-700"
+                          : "bg-[#D8ECFF] text-[#2B6CB0]"
                     }`}
                   >
-                    {product.inStock ? "● In Stock · Ready for Rx" : "Out of Stock"}
+                    {!product.inStock
+                      ? "Out of Stock"
+                      : lowStock
+                        ? `▲ Low Stock · Only ${product.stockQuantity} left`
+                        : "● In Stock · Ready for Rx"}
                   </span>
                 </div>
               </div>
@@ -170,6 +186,7 @@ async function ProductDetail({
                 brand={product.brand}
                 basePrice={product.price ?? null}
                 inStock={product.inStock}
+                stockQuantity={product.stockQuantity ?? null}
                 whatsappNumber={settings.whatsappNumber}
                 shopName={settings.shopName}
                 lensOptions={settings.lensOptions}

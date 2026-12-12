@@ -56,24 +56,25 @@ type ImageDTO struct {
 }
 
 type ProductDTO struct {
-	ID          uuid.UUID  `json:"id"`
-	Slug        string     `json:"slug"`
-	Name        string     `json:"name"`
-	Brand       string     `json:"brand"`
-	Category    string     `json:"category"`
-	Gender      string     `json:"gender"`
-	FrameShape  string     `json:"frameShape"`
-	Material    string     `json:"material"`
-	Color       string     `json:"color"`
-	Price       *int32     `json:"price,omitempty"`
-	Images      []string   `json:"images"`
-	ImageItems  []ImageDTO `json:"imageItems"`
-	Description string     `json:"description"`
-	InStock     bool       `json:"inStock"`
-	Featured    bool       `json:"featured"`
-	SortOrder   int32      `json:"sortOrder"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	UpdatedAt   time.Time  `json:"updatedAt"`
+	ID            uuid.UUID  `json:"id"`
+	Slug          string     `json:"slug"`
+	Name          string     `json:"name"`
+	Brand         string     `json:"brand"`
+	Category      string     `json:"category"`
+	Gender        string     `json:"gender"`
+	FrameShape    string     `json:"frameShape"`
+	Material      string     `json:"material"`
+	Color         string     `json:"color"`
+	Price         *int32     `json:"price,omitempty"`
+	Images        []string   `json:"images"`
+	ImageItems    []ImageDTO `json:"imageItems"`
+	Description   string     `json:"description"`
+	InStock       bool       `json:"inStock"`
+	StockQuantity *int32     `json:"stockQuantity,omitempty"`
+	Featured      bool       `json:"featured"`
+	SortOrder     int32      `json:"sortOrder"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	UpdatedAt     time.Time  `json:"updatedAt"`
 }
 
 func toDTO(p sqlcgen.Product, imgs []sqlcgen.ProductImage) ProductDTO {
@@ -81,6 +82,11 @@ func toDTO(p sqlcgen.Product, imgs []sqlcgen.ProductImage) ProductDTO {
 	if p.Price.Valid {
 		v := p.Price.Int32
 		price = &v
+	}
+	var stockQuantity *int32
+	if p.StockQuantity.Valid {
+		v := p.StockQuantity.Int32
+		stockQuantity = &v
 	}
 	paths := make([]string, 0, len(imgs))
 	items := make([]ImageDTO, 0, len(imgs))
@@ -111,12 +117,13 @@ func toDTO(p sqlcgen.Product, imgs []sqlcgen.ProductImage) ProductDTO {
 		Price:       price,
 		Images:      paths,
 		ImageItems:  items,
-		Description: p.Description,
-		InStock:     p.InStock,
-		Featured:    p.Featured,
-		SortOrder:   p.SortOrder,
-		CreatedAt:   p.CreatedAt.Time,
-		UpdatedAt:   p.UpdatedAt.Time,
+		Description:   p.Description,
+		InStock:       p.InStock,
+		StockQuantity: stockQuantity,
+		Featured:      p.Featured,
+		SortOrder:     p.SortOrder,
+		CreatedAt:     p.CreatedAt.Time,
+		UpdatedAt:     p.UpdatedAt.Time,
 	}
 }
 
@@ -329,6 +336,13 @@ func (s *Service) Create(w http.ResponseWriter, r *http.Request) {
 	if in.InStock != nil {
 		inStock = *in.InStock
 	}
+	var stockQty pgtype.Int4
+	if in.StockQuantity != nil {
+		stockQty = pgtype.Int4{Int32: *in.StockQuantity, Valid: true}
+		if *in.StockQuantity == 0 {
+			inStock = false
+		}
+	}
 	featured := false
 	if in.Featured != nil {
 		featured = *in.Featured
@@ -343,19 +357,20 @@ func (s *Service) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p, err := s.store.CreateProduct(r.Context(), sqlcgen.CreateProductParams{
-		Slug:        slug,
-		Name:        in.Name,
-		Brand:       in.Brand,
-		Category:    in.Category,
-		Gender:      in.Gender,
-		FrameShape:  in.FrameShape,
-		Material:    in.Material,
-		Color:       in.Color,
-		Price:       price,
-		Description: in.Description,
-		InStock:     inStock,
-		Featured:    featured,
-		SortOrder:   sortOrder,
+		Slug:          slug,
+		Name:          in.Name,
+		Brand:         in.Brand,
+		Category:      in.Category,
+		Gender:        in.Gender,
+		FrameShape:    in.FrameShape,
+		Material:      in.Material,
+		Color:         in.Color,
+		Price:         price,
+		Description:   in.Description,
+		InStock:       inStock,
+		StockQuantity: stockQty,
+		Featured:      featured,
+		SortOrder:     sortOrder,
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
@@ -410,6 +425,13 @@ func (s *Service) Update(w http.ResponseWriter, r *http.Request) {
 	if in.InStock != nil {
 		inStock = *in.InStock
 	}
+	var stockQty pgtype.Int4
+	if in.StockQuantity != nil {
+		stockQty = pgtype.Int4{Int32: *in.StockQuantity, Valid: true}
+		if *in.StockQuantity == 0 {
+			inStock = false
+		}
+	}
 	featured := existing.Featured
 	if in.Featured != nil {
 		featured = *in.Featured
@@ -424,20 +446,21 @@ func (s *Service) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p, err := s.store.UpdateProduct(r.Context(), sqlcgen.UpdateProductParams{
-		ID:          id,
-		Slug:        slug,
-		Name:        in.Name,
-		Brand:       in.Brand,
-		Category:    in.Category,
-		Gender:      in.Gender,
-		FrameShape:  in.FrameShape,
-		Material:    in.Material,
-		Color:       in.Color,
-		Price:       price,
-		Description: in.Description,
-		InStock:     inStock,
-		Featured:    featured,
-		SortOrder:   sortOrder,
+		ID:            id,
+		Slug:          slug,
+		Name:          in.Name,
+		Brand:         in.Brand,
+		Category:      in.Category,
+		Gender:        in.Gender,
+		FrameShape:    in.FrameShape,
+		Material:      in.Material,
+		Color:         in.Color,
+		Price:         price,
+		Description:   in.Description,
+		InStock:       inStock,
+		StockQuantity: stockQty,
+		Featured:      featured,
+		SortOrder:     sortOrder,
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")

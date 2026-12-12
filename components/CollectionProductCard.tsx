@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isLowStock } from "@/lib/product-order";
 import type { Product } from "@/lib/products";
 import { ProductImage } from "@/components/ProductImage";
 import { WishlistButton } from "@/components/WishlistButton";
@@ -72,6 +73,19 @@ export function CollectionProductCard({
           <div className="absolute top-2.5 right-2.5 z-10">
             <WishlistButton productId={product.id} variant="icon" />
           </div>
+          {!product.inStock ? (
+            <div className="absolute bottom-2.5 left-2.5">
+              <span className="rounded-full border border-white/15 bg-[#15181E]/90 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white/85 uppercase backdrop-blur-md">
+                Out of Stock
+              </span>
+            </div>
+          ) : isLowStock(product) ? (
+            <div className="absolute bottom-2.5 left-2.5">
+              <span className="rounded-full border border-amber-400/50 bg-amber-500/95 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-slate-950 uppercase shadow-sm backdrop-blur-md">
+                Low Stock · Only {product.stockQuantity} left
+              </span>
+            </div>
+          ) : null}
         </div>
 
         <div className="p-4 pb-2 sm:p-5 sm:pb-3">

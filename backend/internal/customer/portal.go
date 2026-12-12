@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -23,17 +24,18 @@ import (
 // --- Wishlist ---
 
 type WishlistItemDTO struct {
-	ProductID  uuid.UUID `json:"productId"`
-	Slug       string    `json:"slug"`
-	Name       string    `json:"name"`
-	Brand      string    `json:"brand"`
-	Category   string    `json:"category"`
-	FrameShape string    `json:"frameShape"`
-	Color      string    `json:"color"`
-	Price      *int32    `json:"price,omitempty"`
-	InStock    bool      `json:"inStock"`
-	Image      string    `json:"image"`
-	SavedAt    time.Time `json:"savedAt"`
+	ProductID     uuid.UUID `json:"productId"`
+	Slug          string    `json:"slug"`
+	Name          string    `json:"name"`
+	Brand         string    `json:"brand"`
+	Category      string    `json:"category"`
+	FrameShape    string    `json:"frameShape"`
+	Color         string    `json:"color"`
+	Price         *int32    `json:"price,omitempty"`
+	InStock       bool      `json:"inStock"`
+	StockQuantity *int32    `json:"stockQuantity,omitempty"`
+	Image         string    `json:"image"`
+	SavedAt       time.Time `json:"savedAt"`
 }
 
 func (s *Service) ListWishlist(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +48,7 @@ func (s *Service) ListWishlist(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.pool.Query(r.Context(), `
 		SELECT
 			p.id, p.slug, p.name, p.brand, p.category, p.frame_shape, p.color,
-			p.price, p.in_stock,
+			p.price, p.in_stock, p.stock_quantity,
 			COALESCE((SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC LIMIT 1), '') AS image,
 			w.created_at
 		FROM customer_wishlist w
@@ -67,7 +69,7 @@ func (s *Service) ListWishlist(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(
 			&item.ProductID, &item.Slug, &item.Name, &item.Brand,
 			&item.Category, &item.FrameShape, &item.Color,
-			&item.Price, &item.InStock, &item.Image, &item.SavedAt,
+			&item.Price, &item.InStock, &item.StockQuantity, &item.Image, &item.SavedAt,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read wishlist")
 			return
@@ -719,16 +721,13 @@ func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tx, err := s.pool.Begin(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
-		return
+	type parsedOrderItem struct {
+		productID       uuid.UUID
+		resolvedLensOpt resolvedLens
+		quantity        int
 	}
-	defer tx.Rollback(r.Context())
-
-	resolvedItems := make([]OrderItemDTO, 0, len(req.Items))
-	subtotal := 0
-
+	parsedItems := make([]parsedOrderItem, 0, len(req.Items))
+	qtyByProduct := make(map[uuid.UUID]int, len(req.Items))
 	for _, rawItem := range req.Items {
 		pid, err := uuid.Parse(strings.TrimSpace(rawItem.ProductID))
 		if err != nil {
@@ -748,16 +747,49 @@ func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "unknown lens package selected")
 			return
 		}
+		parsedItems = append(parsedItems, parsedOrderItem{
+			productID:       pid,
+			resolvedLensOpt: resolvedLensOpt,
+			quantity:        rawItem.Quantity,
+		})
+		qtyByProduct[pid] += rawItem.Quantity
+	}
 
-		var slug, pName, brand, pImg string
-		var price *int32
-		var inStock bool
+	productIDs := make([]uuid.UUID, 0, len(qtyByProduct))
+	for pid := range qtyByProduct {
+		productIDs = append(productIDs, pid)
+	}
+	sort.Slice(productIDs, func(i, j int) bool {
+		return productIDs[i].String() < productIDs[j].String()
+	})
+
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	type lockedProduct struct {
+		slug          string
+		name          string
+		brand         string
+		image         string
+		price         *int32
+		inStock       bool
+		stockQuantity *int32
+	}
+	productsByID := make(map[uuid.UUID]lockedProduct, len(productIDs))
+
+	for _, pid := range productIDs {
+		var lp lockedProduct
 		err = tx.QueryRow(r.Context(), `
-			SELECT p.slug, p.name, p.brand, p.price, p.in_stock,
+			SELECT p.slug, p.name, p.brand, p.price, p.in_stock, p.stock_quantity,
 			       COALESCE((SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC LIMIT 1), '')
 			FROM products p
 			WHERE p.id = $1
-		`, pid).Scan(&slug, &pName, &brand, &price, &inStock, &pImg)
+			FOR UPDATE
+		`, pid).Scan(&lp.slug, &lp.name, &lp.brand, &lp.price, &lp.inStock, &lp.stockQuantity, &lp.image)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				writeError(w, http.StatusBadRequest, "a product in your bag is no longer available")
@@ -766,30 +798,58 @@ func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not verify product")
 			return
 		}
-		if !inStock {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("%s is currently out of stock", pName))
+		if !lp.inStock {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("%s is currently out of stock", lp.name))
 			return
 		}
-
-		framePrice := 0
-		if price != nil && *price > 0 {
-			framePrice = int(*price)
+		needQty := qtyByProduct[pid]
+		if lp.stockQuantity != nil {
+			if *lp.stockQuantity <= 0 {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("%s is currently out of stock", lp.name))
+				return
+			}
+			if int(*lp.stockQuantity) < needQty {
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("Only %d left in stock for %s", *lp.stockQuantity, lp.name))
+				return
+			}
+			if _, err := tx.Exec(r.Context(), `
+				UPDATE products
+				SET stock_quantity = stock_quantity - $1,
+				    in_stock = CASE WHEN stock_quantity - $1 <= 0 THEN FALSE ELSE in_stock END,
+				    updated_at = now()
+				WHERE id = $2
+			`, needQty, pid); err != nil {
+				writeError(w, http.StatusInternalServerError, "could not update product stock")
+				return
+			}
 		}
-		unitPrice := framePrice + resolvedLensOpt.PricePKR
-		subtotal += unitPrice * rawItem.Quantity
+		productsByID[pid] = lp
+	}
 
-		pidCopy := pid
+	resolvedItems := make([]OrderItemDTO, 0, len(parsedItems))
+	subtotal := 0
+
+	for _, item := range parsedItems {
+		lp := productsByID[item.productID]
+		framePrice := 0
+		if lp.price != nil && *lp.price > 0 {
+			framePrice = int(*lp.price)
+		}
+		unitPrice := framePrice + item.resolvedLensOpt.PricePKR
+		subtotal += unitPrice * item.quantity
+
+		pidCopy := item.productID
 		resolvedItems = append(resolvedItems, OrderItemDTO{
 			ProductID:     &pidCopy,
-			ProductSlug:   slug,
-			ProductName:   pName,
-			ProductBrand:  brand,
-			ProductImage:  pImg,
-			LensPackage:   resolvedLensOpt.Title,
+			ProductSlug:   lp.slug,
+			ProductName:   lp.name,
+			ProductBrand:  lp.brand,
+			ProductImage:  lp.image,
+			LensPackage:   item.resolvedLensOpt.Title,
 			FramePricePKR: framePrice,
-			LensPricePKR:  resolvedLensOpt.PricePKR,
+			LensPricePKR:  item.resolvedLensOpt.PricePKR,
 			UnitPricePKR:  unitPrice,
-			Quantity:      rawItem.Quantity,
+			Quantity:      item.quantity,
 		})
 	}
 
@@ -866,6 +926,24 @@ func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"order": order})
 }
 
+func restoreOrderStock(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE products p
+		SET stock_quantity = p.stock_quantity + oi.qty,
+		    in_stock = CASE WHEN p.stock_quantity = 0 AND oi.qty > 0 THEN TRUE ELSE p.in_stock END,
+		    updated_at = now()
+		FROM (
+			SELECT product_id, SUM(quantity)::int AS qty
+			FROM order_items
+			WHERE order_id = $1 AND product_id IS NOT NULL
+			GROUP BY product_id
+		) oi
+		WHERE p.id = oi.product_id
+		  AND p.stock_quantity IS NOT NULL
+	`, orderID)
+	return err
+}
+
 func (s *Service) CancelOrder(w http.ResponseWriter, r *http.Request) {
 	cust, ok := customerFromContext(r.Context())
 	if !ok {
@@ -878,9 +956,16 @@ func (s *Service) CancelOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
 	var currentStatus string
-	err = s.pool.QueryRow(r.Context(), `
-		SELECT status FROM orders WHERE id = $1 AND customer_id = $2
+	err = tx.QueryRow(r.Context(), `
+		SELECT status FROM orders WHERE id = $1 AND customer_id = $2 FOR UPDATE
 	`, orderID, cust.ID).Scan(&currentStatus)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -895,9 +980,17 @@ func (s *Service) CancelOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := s.pool.Exec(r.Context(), `
+	if _, err := tx.Exec(r.Context(), `
 		UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1 AND customer_id = $2
 	`, orderID, cust.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not cancel order")
+		return
+	}
+	if err := restoreOrderStock(r.Context(), tx, orderID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not restore product stock")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not cancel order")
 		return
 	}
@@ -1150,16 +1243,41 @@ func (s *Service) AdminUpdateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, err := s.pool.Exec(r.Context(), `
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	var prevStatus string
+	err = tx.QueryRow(r.Context(), `
+		SELECT status FROM orders WHERE id = $1 FOR UPDATE
+	`, orderID).Scan(&prevStatus)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "order not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not load order")
+		return
+	}
+
+	if _, err := tx.Exec(r.Context(), `
 		UPDATE orders SET status = $2, admin_notes = $3, updated_at = now()
 		WHERE id = $1
-	`, orderID, status, adminNotes)
-	if err != nil {
+	`, orderID, status, adminNotes); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update order")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "order not found")
+	if prevStatus != "cancelled" && status == "cancelled" {
+		if err := restoreOrderStock(r.Context(), tx, orderID); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not restore product stock")
+			return
+		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not update order")
 		return
 	}
 

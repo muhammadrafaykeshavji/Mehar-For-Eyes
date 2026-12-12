@@ -5,10 +5,31 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { revalidateCatalog } from "@/app/admin/actions";
 import { ProductImage } from "@/components/ProductImage";
-import { formatSpecLabel } from "@/lib/product-order";
+import { formatSpecLabel, isLowStock } from "@/lib/product-order";
 import type { Product } from "@/lib/products";
 
-type StatusFilter = "all" | "in_stock" | "out_of_stock" | "featured";
+type StatusFilter = "all" | "in_stock" | "low_stock" | "out_of_stock" | "featured";
+
+function TrashIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+    >
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <line x1="10" y1="11" x2="10" y2="17" />
+      <line x1="14" y1="11" x2="14" y2="17" />
+    </svg>
+  );
+}
 
 const studioShortcuts = [
   {
@@ -121,15 +142,17 @@ export default function AdminDashboardPage() {
   const stats = useMemo(() => {
     const total = products.length;
     const inStock = products.filter((p) => p.inStock).length;
+    const lowStock = products.filter(isLowStock).length;
     const outOfStock = total - inStock;
     const featured = products.filter((p) => p.featured).length;
-    return { total, inStock, outOfStock, featured };
+    return { total, inStock, lowStock, outOfStock, featured };
   }, [products]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
       if (statusFilter === "in_stock" && !p.inStock) return false;
+      if (statusFilter === "low_stock" && !isLowStock(p)) return false;
       if (statusFilter === "out_of_stock" && p.inStock) return false;
       if (statusFilter === "featured" && !p.featured) return false;
       if (categoryFilter !== "all" && p.category !== categoryFilter) {
@@ -165,8 +188,11 @@ export default function AdminDashboardPage() {
         setError("Could not update stock status.");
         return;
       }
+      const updated = (await res.json().catch(() => null)) as Product | null;
       setProducts((prev) =>
-        prev.map((p) => (p.id === product.id ? { ...p, inStock: next } : p)),
+        prev.map((p) =>
+          p.id === product.id ? (updated ?? { ...p, inStock: next }) : p,
+        ),
       );
       await revalidateCatalog(product.slug);
     } catch {
@@ -311,7 +337,16 @@ export default function AdminDashboardPage() {
             {loading ? "—" : stats.inStock}
           </p>
           <p className="mt-1 text-xs text-foreground/55">
-            Ready for WhatsApp orders
+            {!loading && stats.lowStock > 0 ? (
+              <>
+                Ready for orders ·{" "}
+                <span className="font-semibold text-amber-400">
+                  {stats.lowStock} low stock
+                </span>
+              </>
+            ) : (
+              "Ready for WhatsApp orders"
+            )}
           </p>
         </div>
 
@@ -400,6 +435,7 @@ export default function AdminDashboardPage() {
                 [
                   { id: "all", label: `All (${stats.total})` },
                   { id: "in_stock", label: `In Stock (${stats.inStock})` },
+                  { id: "low_stock", label: `Low Stock (${stats.lowStock})` },
                   {
                     id: "out_of_stock",
                     label: `Out of Stock (${stats.outOfStock})`,
@@ -413,8 +449,12 @@ export default function AdminDashboardPage() {
                   onClick={() => setStatusFilter(tab.id)}
                   className={`min-h-9 rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     statusFilter === tab.id
-                      ? "border-accent bg-accent text-white"
-                      : "border-foreground/15 bg-background text-foreground/75 hover:border-accent"
+                      ? tab.id === "low_stock"
+                        ? "border-amber-500 bg-amber-500 text-slate-950"
+                        : "border-accent bg-accent text-white"
+                      : tab.id === "low_stock" && stats.lowStock > 0
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-400 hover:border-amber-400"
+                        : "border-foreground/15 bg-background text-foreground/75 hover:border-accent"
                   }`}
                 >
                   {tab.label}
@@ -423,16 +463,30 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <select
-                aria-label="Filter by category"
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="min-h-10 rounded-lg border border-foreground/15 bg-background px-3 py-1.5 text-sm text-foreground focus:border-accent focus:outline-none"
-              >
-                <option value="all">All categories</option>
-                <option value="eyeglasses">Eyeglasses</option>
-                <option value="sunglasses">Sunglasses</option>
-              </select>
+              <div className="relative">
+                <select
+                  aria-label="Filter by category"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="min-h-10 appearance-none rounded-lg border border-foreground/15 bg-background py-1.5 pl-3 pr-9 text-sm text-foreground focus:border-accent focus:outline-none"
+                >
+                  <option value="all">All categories</option>
+                  <option value="eyeglasses">Eyeglasses</option>
+                  <option value="sunglasses">Sunglasses</option>
+                </select>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/60"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
 
               <input
                 type="search"
@@ -600,7 +654,7 @@ export default function AdminDashboardPage() {
                         </div>
                       </td>
 
-                      <td className="px-3 py-4 text-xs text-foreground/75">
+                      <td className="max-w-[240px] px-3 py-4 text-xs text-foreground/75">
                         <p className="font-medium text-foreground">
                           {formatSpecLabel(product.category)} ·{" "}
                           {formatSpecLabel(product.gender)}
@@ -611,35 +665,43 @@ export default function AdminDashboardPage() {
                         </p>
                       </td>
 
-                      <td className="px-3 py-4 text-xs font-semibold text-foreground">
+                      <td className="whitespace-nowrap px-3 py-4 text-xs font-semibold text-foreground">
                         {typeof product.price === "number"
                           ? `Rs. ${product.price.toLocaleString("en-PK")}`
                           : "On request"}
                       </td>
 
-                      <td className="px-3 py-4">
+                      <td className="whitespace-nowrap px-3 py-4">
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => toggleStock(product)}
                           aria-pressed={product.inStock}
-                          className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
-                            product.inStock
-                              ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
-                              : "border-foreground/20 bg-background text-foreground/60 hover:border-accent"
+                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
+                            !product.inStock
+                              ? "border-foreground/20 bg-background text-foreground/60 hover:border-accent"
+                              : isLowStock(product)
+                                ? "border-amber-500/40 bg-amber-500/15 text-amber-400 hover:border-amber-400"
+                                : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
                           }`}
                         >
-                          {product.inStock ? "● In Stock" : "○ Out of Stock"}
+                          {!product.inStock
+                            ? "○ Out of Stock"
+                            : isLowStock(product)
+                              ? `▲ Low Stock (${product.stockQuantity})`
+                              : typeof product.stockQuantity === "number"
+                                ? `● In Stock (${product.stockQuantity})`
+                                : "● In Stock"}
                         </button>
                       </td>
 
-                      <td className="px-3 py-4">
+                      <td className="whitespace-nowrap px-3 py-4">
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => toggleFeatured(product)}
                           aria-pressed={product.featured}
-                          className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
+                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
                             product.featured
                               ? "border-accent/40 bg-accent/15 text-accent"
                               : "border-foreground/20 bg-background text-foreground/60 hover:border-accent"
@@ -649,19 +711,20 @@ export default function AdminDashboardPage() {
                         </button>
                       </td>
 
-                      <td className="py-4 pr-5 pl-3 text-right">
-                        <div className="inline-flex items-center gap-2">
+                      <td className="whitespace-nowrap py-4 pr-5 pl-3 text-right">
+                        <div className="inline-flex items-center gap-2 whitespace-nowrap">
                           <Link
                             href={`/collection/${product.slug}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-8 items-center rounded-lg border border-foreground/15 bg-background px-2.5 py-1 text-xs text-foreground/75 hover:border-accent hover:text-accent"
+                            className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-foreground/15 bg-background px-2.5 py-1 text-xs text-foreground/75 transition-colors hover:border-accent hover:text-accent"
                           >
-                            View ↗
+                            <span>View</span>
+                            <span aria-hidden="true">↗</span>
                           </Link>
                           <Link
                             href={`/admin/products/${product.id}/edit`}
-                            className="inline-flex min-h-8 items-center rounded-lg border border-foreground/20 bg-background px-3 py-1 text-xs font-medium text-foreground hover:border-accent hover:text-accent"
+                            className="inline-flex min-h-8 items-center whitespace-nowrap rounded-lg border border-foreground/20 bg-background px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-accent hover:text-accent"
                           >
                             Edit
                           </Link>
@@ -669,9 +732,11 @@ export default function AdminDashboardPage() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => setConfirmDelete(product)}
-                            className="inline-flex min-h-8 items-center rounded-lg border border-foreground/15 bg-background px-2.5 py-1 text-xs text-foreground/60 hover:border-red-500 hover:text-red-400 disabled:opacity-50"
+                            aria-label={`Delete ${product.name}`}
+                            title="Delete frame"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-foreground/15 bg-background text-foreground/65 transition-colors hover:border-red-500/60 hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
                           >
-                            Delete
+                            <TrashIcon />
                           </button>
                         </div>
                       </td>

@@ -23,6 +23,7 @@ export type Product = {
   imageItems?: ProductImageItem[];
   description: string;
   inStock: boolean;
+  stockQuantity?: number | null;
   featured: boolean;
   sortOrder?: number;
 };

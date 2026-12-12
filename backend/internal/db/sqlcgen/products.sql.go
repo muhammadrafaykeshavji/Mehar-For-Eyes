@@ -57,25 +57,26 @@ func (q *Queries) CountProductImages(ctx context.Context, productID uuid.UUID) (
 const createProduct = `-- name: CreateProduct :one
 INSERT INTO products (
     slug, name, brand, category, gender, frame_shape, material, color,
-    price, description, in_stock, featured, sort_order
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at
+    price, description, in_stock, stock_quantity, featured, sort_order
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity
 `
 
 type CreateProductParams struct {
-	Slug        string      `json:"slug"`
-	Name        string      `json:"name"`
-	Brand       string      `json:"brand"`
-	Category    string      `json:"category"`
-	Gender      string      `json:"gender"`
-	FrameShape  string      `json:"frame_shape"`
-	Material    string      `json:"material"`
-	Color       string      `json:"color"`
-	Price       pgtype.Int4 `json:"price"`
-	Description string      `json:"description"`
-	InStock     bool        `json:"in_stock"`
-	Featured    bool        `json:"featured"`
-	SortOrder   int32       `json:"sort_order"`
+	Slug          string      `json:"slug"`
+	Name          string      `json:"name"`
+	Brand         string      `json:"brand"`
+	Category      string      `json:"category"`
+	Gender        string      `json:"gender"`
+	FrameShape    string      `json:"frame_shape"`
+	Material      string      `json:"material"`
+	Color         string      `json:"color"`
+	Price         pgtype.Int4 `json:"price"`
+	Description   string      `json:"description"`
+	InStock       bool        `json:"in_stock"`
+	StockQuantity pgtype.Int4 `json:"stock_quantity"`
+	Featured      bool        `json:"featured"`
+	SortOrder     int32       `json:"sort_order"`
 }
 
 func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error) {
@@ -91,6 +92,7 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (P
 		arg.Price,
 		arg.Description,
 		arg.InStock,
+		arg.StockQuantity,
 		arg.Featured,
 		arg.SortOrder,
 	)
@@ -112,6 +114,7 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (P
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StockQuantity,
 	)
 	return i, err
 }
@@ -152,7 +155,7 @@ func (q *Queries) DeleteProductImage(ctx context.Context, arg DeleteProductImage
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at FROM products WHERE id = $1
+SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity FROM products WHERE id = $1
 `
 
 func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -175,12 +178,13 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error)
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StockQuantity,
 	)
 	return i, err
 }
 
 const getProductBySlug = `-- name: GetProductBySlug :one
-SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at FROM products WHERE slug = $1
+SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity FROM products WHERE slug = $1
 `
 
 func (q *Queries) GetProductBySlug(ctx context.Context, slug string) (Product, error) {
@@ -203,6 +207,7 @@ func (q *Queries) GetProductBySlug(ctx context.Context, slug string) (Product, e
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StockQuantity,
 	)
 	return i, err
 }
@@ -268,7 +273,7 @@ func (q *Queries) ListProductImages(ctx context.Context, productID uuid.UUID) ([
 }
 
 const listProducts = `-- name: ListProducts :many
-SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at FROM products
+SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity FROM products
 WHERE ($1::text IS NULL OR category = $1)
   AND ($2::text IS NULL OR gender = $2)
   AND ($3::text IS NULL OR frame_shape = $3)
@@ -329,6 +334,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]P
 			&i.SortOrder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.StockQuantity,
 		); err != nil {
 			return nil, err
 		}
@@ -341,7 +347,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]P
 }
 
 const listRelatedProducts = `-- name: ListRelatedProducts :many
-SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at FROM products
+SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity FROM products
 WHERE slug != $1
   AND (category = $2 OR (brand != '' AND brand = $3) OR (frame_shape != '' AND frame_shape = $4))
 ORDER BY
@@ -388,6 +394,7 @@ func (q *Queries) ListRelatedProducts(ctx context.Context, arg ListRelatedProduc
 			&i.SortOrder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.StockQuantity,
 		); err != nil {
 			return nil, err
 		}
@@ -419,27 +426,29 @@ const updateProduct = `-- name: UpdateProduct :one
 UPDATE products SET
     slug = $2, name = $3, brand = $4, category = $5, gender = $6,
     frame_shape = $7, material = $8, color = $9, price = $10,
-    description = $11, in_stock = $12, featured = $13, sort_order = $14,
+    description = $11, in_stock = $12, stock_quantity = $13,
+    featured = $14, sort_order = $15,
     updated_at = now()
 WHERE id = $1
-RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at
+RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity
 `
 
 type UpdateProductParams struct {
-	ID          uuid.UUID   `json:"id"`
-	Slug        string      `json:"slug"`
-	Name        string      `json:"name"`
-	Brand       string      `json:"brand"`
-	Category    string      `json:"category"`
-	Gender      string      `json:"gender"`
-	FrameShape  string      `json:"frame_shape"`
-	Material    string      `json:"material"`
-	Color       string      `json:"color"`
-	Price       pgtype.Int4 `json:"price"`
-	Description string      `json:"description"`
-	InStock     bool        `json:"in_stock"`
-	Featured    bool        `json:"featured"`
-	SortOrder   int32       `json:"sort_order"`
+	ID            uuid.UUID   `json:"id"`
+	Slug          string      `json:"slug"`
+	Name          string      `json:"name"`
+	Brand         string      `json:"brand"`
+	Category      string      `json:"category"`
+	Gender        string      `json:"gender"`
+	FrameShape    string      `json:"frame_shape"`
+	Material      string      `json:"material"`
+	Color         string      `json:"color"`
+	Price         pgtype.Int4 `json:"price"`
+	Description   string      `json:"description"`
+	InStock       bool        `json:"in_stock"`
+	StockQuantity pgtype.Int4 `json:"stock_quantity"`
+	Featured      bool        `json:"featured"`
+	SortOrder     int32       `json:"sort_order"`
 }
 
 func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (Product, error) {
@@ -456,6 +465,7 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (P
 		arg.Price,
 		arg.Description,
 		arg.InStock,
+		arg.StockQuantity,
 		arg.Featured,
 		arg.SortOrder,
 	)
@@ -477,12 +487,13 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (P
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StockQuantity,
 	)
 	return i, err
 }
 
 const updateProductFeatured = `-- name: UpdateProductFeatured :one
-UPDATE products SET featured = $2, updated_at = now() WHERE id = $1 RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at
+UPDATE products SET featured = $2, updated_at = now() WHERE id = $1 RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity
 `
 
 type UpdateProductFeaturedParams struct {
@@ -510,6 +521,7 @@ func (q *Queries) UpdateProductFeatured(ctx context.Context, arg UpdateProductFe
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StockQuantity,
 	)
 	return i, err
 }
@@ -533,7 +545,15 @@ func (q *Queries) UpdateProductImagePosition(ctx context.Context, arg UpdateProd
 }
 
 const updateProductStock = `-- name: UpdateProductStock :one
-UPDATE products SET in_stock = $2, updated_at = now() WHERE id = $1 RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at
+UPDATE products
+SET in_stock = $2,
+    stock_quantity = CASE
+        WHEN $2 = TRUE AND stock_quantity = 0 THEN NULL
+        ELSE stock_quantity
+    END,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity
 `
 
 type UpdateProductStockParams struct {
@@ -561,6 +581,7 @@ func (q *Queries) UpdateProductStock(ctx context.Context, arg UpdateProductStock
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StockQuantity,
 	)
 	return i, err
 }

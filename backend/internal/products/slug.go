@@ -77,18 +77,19 @@ func UniqueSlug(base string, exists func(slug string) (bool, error)) (string, er
 }
 
 type Input struct {
-	Name        string `json:"name"`
-	Brand       string `json:"brand"`
-	Category    string `json:"category"`
-	Gender      string `json:"gender"`
-	FrameShape  string `json:"frameShape"`
-	Material    string `json:"material"`
-	Color       string `json:"color"`
-	Price       *int32 `json:"price"`
-	Description string `json:"description"`
-	InStock     *bool  `json:"inStock"`
-	Featured    *bool  `json:"featured"`
-	SortOrder   *int32 `json:"sortOrder"`
+	Name          string `json:"name"`
+	Brand         string `json:"brand"`
+	Category      string `json:"category"`
+	Gender        string `json:"gender"`
+	FrameShape    string `json:"frameShape"`
+	Material      string `json:"material"`
+	Color         string `json:"color"`
+	Price         *int32 `json:"price"`
+	Description   string `json:"description"`
+	InStock       *bool  `json:"inStock"`
+	StockQuantity *int32 `json:"stockQuantity"`
+	Featured      *bool  `json:"featured"`
+	SortOrder     *int32 `json:"sortOrder"`
 }
 
 func (in *Input) NormalizeAndValidate() error {
@@ -125,6 +126,8 @@ func (in *Input) NormalizeAndValidate() error {
 		return fmt.Errorf("description must be 4000 characters or fewer")
 	case in.Price != nil && *in.Price < 0:
 		return fmt.Errorf("price must be zero or positive")
+	case in.StockQuantity != nil && *in.StockQuantity < 0:
+		return fmt.Errorf("stockQuantity must be zero or positive")
 	}
 	return nil
 }

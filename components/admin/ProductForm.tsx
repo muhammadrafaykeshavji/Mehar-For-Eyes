@@ -105,6 +105,12 @@ export function ProductForm({ initialProduct }: ProductFormProps) {
     initialProduct?.description ?? "",
   );
   const [inStock, setInStock] = useState(initialProduct?.inStock ?? true);
+  const [stockQuantity, setStockQuantity] = useState(
+    initialProduct?.stockQuantity !== undefined &&
+      initialProduct?.stockQuantity !== null
+      ? String(initialProduct.stockQuantity)
+      : "",
+  );
   const [featured, setFeatured] = useState(initialProduct?.featured ?? false);
 
   const [savedImages, setSavedImages] = useState<ProductImageItem[]>(
@@ -248,6 +254,16 @@ export function ProductForm({ initialProduct }: ProductFormProps) {
       parsedPrice = num;
     }
 
+    let parsedStockQuantity: number | null = null;
+    if (stockQuantity.trim() !== "") {
+      const qtyNum = Number(stockQuantity.trim());
+      if (!Number.isInteger(qtyNum) || qtyNum < 0) {
+        setError("Pieces in stock must be a whole number (0 or more), or leave blank.");
+        return;
+      }
+      parsedStockQuantity = qtyNum;
+    }
+
     setSaving(true);
     setStatusMessage("Saving product details…");
 
@@ -262,7 +278,8 @@ export function ProductForm({ initialProduct }: ProductFormProps) {
         color: color.trim(),
         price: parsedPrice,
         description: description.trim(),
-        inStock,
+        inStock: parsedStockQuantity === 0 ? false : inStock,
+        stockQuantity: parsedStockQuantity,
         featured,
       };
 
@@ -753,6 +770,48 @@ export function ProductForm({ initialProduct }: ProductFormProps) {
                 onChange={(e) => setDescription(e.target.value)}
                 className="mt-2 block w-full rounded-lg border border-foreground/20 bg-background p-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               />
+            </div>
+
+            <div>
+              <label
+                htmlFor="field-stock-quantity"
+                className="block text-sm font-medium text-foreground"
+              >
+                Pieces in stock (optional)
+              </label>
+              <input
+                id="field-stock-quantity"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                step="1"
+                placeholder="Leave blank if untracked"
+                value={stockQuantity}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStockQuantity(val);
+                  if (val.trim() === "0") {
+                    setInStock(false);
+                  }
+                }}
+                className="mt-2 block min-h-12 w-full rounded-lg border border-foreground/20 bg-background px-4 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              />
+              <p className="mt-1.5 text-xs text-foreground/65">
+                {(() => {
+                  const trimmed = stockQuantity.trim();
+                  if (trimmed === "") {
+                    return "Optional — leave blank if not tracking exact piece count.";
+                  }
+                  const n = Number(trimmed);
+                  if (Number.isInteger(n) && n === 0) {
+                    return "0 pieces will mark this frame as Out of Stock.";
+                  }
+                  if (Number.isInteger(n) && n >= 1 && n <= 3) {
+                    return "Low stock alert will appear on Admin & Storefront (≤ 3 pcs).";
+                  }
+                  return "Auto-decreases on each order. ≤ 3 pieces triggers Low Stock.";
+                })()}
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

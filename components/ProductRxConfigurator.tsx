@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useCustomer } from "@/components/CustomerProvider";
+import { isLowStock } from "@/lib/product-order";
 import { defaultLensOptions, type LensOption } from "@/lib/settings-types";
 import { tryBuildWhatsAppLink } from "@/lib/whatsapp";
 
@@ -13,6 +14,7 @@ interface ProductRxConfiguratorProps {
   brand: string;
   basePrice: number | null;
   inStock: boolean;
+  stockQuantity?: number | null;
   whatsappNumber: string;
   shopName: string;
   lensOptions?: LensOption[];
@@ -47,11 +49,13 @@ export function ProductRxConfigurator({
   brand,
   basePrice,
   inStock,
+  stockQuantity = null,
   whatsappNumber,
   shopName,
   lensOptions,
 }: ProductRxConfiguratorProps) {
   const { features, addToCart } = useCustomer();
+  const lowStock = isLowStock({ inStock, stockQuantity });
   const onlineOrderingEnabled =
     features.showCustomerPortal && features.showOnlineOrdering;
   const sourceOptions =
@@ -159,6 +163,16 @@ export function ProductRxConfigurator({
       </div>
 
       {/* Total Price Summary & WhatsApp Order CTA */}
+      {lowStock ? (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/12 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+          <span aria-hidden="true">▲</span>
+          <span>
+            Low stock — only {stockQuantity}{" "}
+            {stockQuantity === 1 ? "piece" : "pieces"} left.
+          </span>
+        </div>
+      ) : null}
+
       <div
         data-pdp-cta
         className="mt-4 sm:mt-5 flex scroll-mb-28 flex-col justify-between gap-3.5 sm:gap-4 rounded-xl bg-[#15181E] p-3.5 sm:p-4 text-[#F4F2EC] sm:flex-row sm:items-center"
@@ -187,6 +201,7 @@ export function ProductRxConfigurator({
           {onlineOrderingEnabled ? (
             <button
               type="button"
+              disabled={!inStock}
               onClick={() =>
                 addToCart({
                   productId,
@@ -199,10 +214,10 @@ export function ProductRxConfigurator({
                   lensPricePkr: activePkg.addonPrice ?? 0,
                 })
               }
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF]"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF] disabled:cursor-not-allowed disabled:border-white/20 disabled:bg-white/10 disabled:text-white/50 disabled:shadow-none"
             >
-              <span>Add to Bag</span>
-              <span>+</span>
+              <span>{inStock ? "Add to Bag" : "Out of Stock"}</span>
+              {inStock ? <span>+</span> : null}
             </button>
           ) : null}
 

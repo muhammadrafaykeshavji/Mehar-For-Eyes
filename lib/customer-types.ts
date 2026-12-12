@@ -26,6 +26,7 @@ export type WishlistItem = {
   color: string;
   price?: number;
   inStock: boolean;
+  stockQuantity?: number | null;
   image: string;
   savedAt: string;
 };

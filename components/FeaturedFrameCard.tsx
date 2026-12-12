@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isLowStock } from "@/lib/product-order";
 import type { Product } from "@/lib/products";
 import { ProductImage } from "@/components/ProductImage";
 
@@ -59,6 +60,20 @@ export function FeaturedFrameCard({
           className="object-cover transition-transform duration-700 ease-out group-hover:scale-108"
           priority={priority}
         />
+
+        {!product.inStock ? (
+          <div className="absolute top-2.5 left-2.5 z-10">
+            <span className="rounded-full border border-white/15 bg-[#15181E]/90 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white/85 uppercase backdrop-blur-md">
+              Out of Stock
+            </span>
+          </div>
+        ) : isLowStock(product) ? (
+          <div className="absolute top-2.5 left-2.5 z-10">
+            <span className="rounded-full border border-amber-400/50 bg-amber-500/95 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-slate-950 uppercase shadow-sm backdrop-blur-md">
+              Low Stock · {product.stockQuantity} left
+            </span>
+          </div>
+        ) : null}
 
         {/* Hover Slide-Up Spec Bar */}
         <div className="absolute inset-x-0 bottom-0 translate-y-full border-t border-[#5AA2E6]/30 bg-[#15181E]/90 px-4 py-2.5 text-[#F4F2EC] backdrop-blur-md transition-transform duration-300 group-hover:translate-y-0">
