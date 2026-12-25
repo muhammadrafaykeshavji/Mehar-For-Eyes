@@ -61,40 +61,40 @@ export function ProductRxConfigurator({
   const sourceOptions =
     lensOptions && lensOptions.length > 0 ? lensOptions : defaultLensOptions;
 
-  const packages: SelectablePackage[] = [
-    {
-      id: "frame_only",
-      title: "Frame Only (Demo Lenses)",
-      badge: "Base Chassis",
-      desc: "Shipped with factory demo lenses or ready for your local optician.",
-      addonPrice: 0,
-      priceLabel: "Included",
-    },
-    ...sourceOptions.map((opt, idx) => {
-      const addonPrice = parseLensAddonPrice(opt.priceHint);
-      const priceLabel =
-        addonPrice === 0
-          ? "Included"
-          : addonPrice !== null
-            ? `+Rs ${addonPrice.toLocaleString()}`
-            : opt.priceHint.trim() || "Quote on WhatsApp";
-      return {
-        id: `lens-${idx}`,
-        title: opt.title,
-        badge: opt.badge,
-        desc: opt.description,
-        addonPrice,
-        priceLabel,
-      };
-    }),
-  ];
+  const frameOnlyPkg: SelectablePackage = {
+    id: "frame_only",
+    title: "Frame Only (Demo Lenses)",
+    badge: "Included",
+    desc: "Ready to wear or take to your local optician.",
+    addonPrice: 0,
+    priceLabel: "Included",
+  };
 
-  const [selectedId, setSelectedId] = useState<string>(() =>
-    sourceOptions.length > 0 ? "lens-0" : "frame_only",
-  );
+  const lensPackages: SelectablePackage[] = sourceOptions.map((opt, idx) => {
+    const addonPrice = parseLensAddonPrice(opt.priceHint);
+    const priceLabel =
+      addonPrice === 0
+        ? "Included"
+        : addonPrice !== null
+          ? `+PKR ${addonPrice.toLocaleString()}`
+          : opt.priceHint.trim() || "Quote on WhatsApp";
+    return {
+      id: `lens-${idx}`,
+      title: opt.title,
+      badge: opt.badge,
+      desc: opt.description,
+      addonPrice,
+      priceLabel,
+    };
+  });
+
+  const packages: SelectablePackage[] = [frameOnlyPkg, ...lensPackages];
+
+  const [selectedId, setSelectedId] = useState<string>("frame_only");
+  const isRxMode = selectedId !== "frame_only" && lensPackages.length > 0;
 
   const activePkg =
-    packages.find((p) => p.id === selectedId) ?? packages[0];
+    packages.find((p) => p.id === selectedId) ?? frameOnlyPkg;
   const totalPrice =
     basePrice !== null && activePkg.addonPrice !== null
       ? basePrice + activePkg.addonPrice
@@ -111,56 +111,115 @@ export function ProductRxConfigurator({
 
   return (
     <div className="mt-6 rounded-2xl border border-foreground/15 bg-[#DCE2EC]/95 p-3.5 sm:p-5 shadow-sm backdrop-blur-md">
-      <div className="flex items-center justify-between border-b border-foreground/12 pb-3">
-        <div>
-          <p className="font-mono text-[9.5px] sm:text-[10px] font-bold tracking-[0.16em] text-[#2B6CB0] uppercase">
-            CUSTOMIZE LENS &amp; RX PACKAGE
-          </p>
-          <p className="mt-0.5 text-xs text-foreground/70">
-            Select optical lens grade to calculate total fitted price:
-          </p>
-        </div>
-        <span className="rounded-full bg-[#15181E] px-2.5 py-1 font-mono text-[9px] sm:text-[10px] font-bold text-[#99CEFF]">
+      {/* Simple 2-option buying mode toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <p className="font-mono text-[9.5px] sm:text-[10px] font-bold tracking-[0.16em] text-[#2B6CB0] uppercase">
+          CHOOSE YOUR OPTION
+        </p>
+        <span className="rounded-full bg-[#15181E] px-2.5 py-0.5 font-mono text-[9px] font-bold text-[#99CEFF]">
           IN-HOUSE LAB
         </span>
       </div>
 
-      <div className="mt-3.5 space-y-2">
-        {packages.map((pkg) => {
-          const active = pkg.id === activePkg.id;
-          return (
-            <button
-              key={pkg.id}
-              type="button"
-              onClick={() => setSelectedId(pkg.id)}
-              className={`flex w-full items-start justify-between gap-2.5 sm:gap-3 rounded-xl border p-2.5 sm:p-3 text-left transition-all ${
-                active
-                  ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
-                  : "border-foreground/12 bg-background/60 hover:bg-background"
-              }`}
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span className="font-display text-xs sm:text-sm font-bold text-foreground">
-                    {pkg.title}
+      {lensPackages.length > 0 ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedId("frame_only")}
+            className={`rounded-xl border px-3 py-2.5 text-left transition ${
+              !isRxMode
+                ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
+                : "border-foreground/15 bg-background/60 hover:bg-background"
+            }`}
+          >
+            <span className="block font-display text-xs sm:text-sm font-bold text-foreground">
+              Frame Only
+            </span>
+            <span className="block font-mono text-[10px] text-foreground/65">
+              Demo lenses · Included
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setSelectedId((prev) =>
+                prev === "frame_only" ? lensPackages[0].id : prev,
+              )
+            }
+            className={`rounded-xl border px-3 py-2.5 text-left transition ${
+              isRxMode
+                ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
+                : "border-foreground/15 bg-background/60 hover:bg-background"
+            }`}
+          >
+            <span className="block font-display text-xs sm:text-sm font-bold text-foreground">
+              + Add Rx Lenses
+            </span>
+            <span className="block font-mono text-[10px] text-foreground/65">
+              Blue-cut, Photochromic &amp; more
+            </span>
+          </button>
+        </div>
+      ) : null}
+
+      {!isRxMode ? (
+        <p className="mt-3 rounded-xl border border-foreground/10 bg-background/60 px-3 py-2 text-xs text-foreground/70">
+          Included — shipped with factory demo lenses, ready to wear or take to
+          your optician.
+        </p>
+      ) : (
+        <div className="mt-3 space-y-1.5">
+          {lensPackages.map((pkg) => {
+            const active = pkg.id === activePkg.id;
+            return (
+              <button
+                key={pkg.id}
+                type="button"
+                onClick={() => setSelectedId(pkg.id)}
+                className={`flex w-full items-start justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                  active
+                    ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
+                    : "border-foreground/12 bg-background/60 hover:bg-background"
+                }`}
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                      active ? "border-[#2B6CB0]" : "border-foreground/30"
+                    }`}
+                  >
+                    {active ? (
+                      <span className="h-2 w-2 rounded-full bg-[#2B6CB0]" />
+                    ) : null}
                   </span>
-                  {pkg.badge ? (
-                    <span className="rounded-full bg-[#D8ECFF] px-2 py-0.5 font-mono text-[8.5px] sm:text-[9px] font-bold text-[#2B6CB0] uppercase">
-                      {pkg.badge}
-                    </span>
-                  ) : null}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-display text-xs sm:text-sm font-bold text-foreground">
+                        {pkg.title}
+                      </span>
+                      {pkg.badge ? (
+                        <span className="rounded-full bg-[#D8ECFF] px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#2B6CB0] uppercase">
+                          {pkg.badge}
+                        </span>
+                      ) : null}
+                    </div>
+                    {active && pkg.desc ? (
+                      <p className="mt-1 text-[11px] leading-snug text-foreground/65">
+                        {pkg.desc}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
-                <p className="mt-0.5 text-[11px] sm:text-[11.5px] text-foreground/65 leading-snug">
-                  {pkg.desc}
-                </p>
-              </div>
-              <span className="shrink-0 font-mono text-xs font-bold text-[#15181E]">
-                {pkg.priceLabel}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span className="shrink-0 font-mono text-[11px] font-bold text-[#15181E]">
+                  {pkg.priceLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Total Price Summary & WhatsApp Order CTA */}
       {lowStock ? (
@@ -179,7 +238,7 @@ export function ProductRxConfigurator({
       >
         <div>
           <p className="font-mono text-[9px] sm:text-[9.5px] tracking-[0.18em] text-[#82C3FF] uppercase">
-            ESTIMATED FITTED TOTAL
+            {isRxMode ? "ESTIMATED FITTED TOTAL" : "FRAME TOTAL"}
           </p>
           <p className="mt-0.5 font-display text-xl sm:text-2xl font-bold text-[#F4F2EC]">
             {totalPrice !== null
@@ -190,9 +249,11 @@ export function ProductRxConfigurator({
           </p>
           <p className="font-mono text-[9.5px] sm:text-[10px] text-[#CBD2DC]">
             {basePrice !== null && activePkg.addonPrice !== null
-              ? `Frame Rs ${basePrice.toLocaleString()} + Lens Rs ${activePkg.addonPrice.toLocaleString()}`
+              ? isRxMode
+                ? `Frame PKR ${basePrice.toLocaleString()} + Lens PKR ${activePkg.addonPrice.toLocaleString()}`
+                : "Frame Only (Demo Lenses)"
               : basePrice !== null
-                ? `Frame Rs ${basePrice.toLocaleString()} (${activePkg.priceLabel})`
+                ? `Frame PKR ${basePrice.toLocaleString()} (${activePkg.priceLabel})`
                 : activePkg.title}
           </p>
         </div>

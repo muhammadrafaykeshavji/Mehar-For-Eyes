@@ -275,7 +275,11 @@ func (q *Queries) ListProductImages(ctx context.Context, productID uuid.UUID) ([
 const listProducts = `-- name: ListProducts :many
 SELECT id, slug, name, brand, category, gender, frame_shape, material, color, price, description, in_stock, featured, sort_order, created_at, updated_at, stock_quantity FROM products
 WHERE ($1::text IS NULL OR category = $1)
-  AND ($2::text IS NULL OR gender = $2)
+  AND (
+      $2::text IS NULL
+      OR gender = $2
+      OR ($2 IN ('men', 'women') AND gender = 'unisex')
+  )
   AND ($3::text IS NULL OR frame_shape = $3)
   AND ($4::boolean IS NULL OR featured = $4)
   AND ($5::boolean IS NULL OR in_stock = $5)

@@ -19,26 +19,26 @@ export async function Header() {
   return (
     <header className="sticky top-2 sm:top-3 z-40 mx-auto w-full max-w-7xl px-3 sm:px-8">
       {/* Main Responsive Header Pill */}
-      <div className="flex items-center justify-between gap-2.5 sm:gap-4 rounded-full border border-foreground/15 bg-background/90 px-3 py-2 sm:px-6 sm:py-3 shadow-[0_12px_32px_rgba(21,24,30,0.08)] backdrop-blur-xl">
+      <div className="flex items-center justify-between gap-2 xl:gap-4 rounded-full border border-foreground/15 bg-background/90 px-3 py-2 sm:px-4 xl:px-6 xl:py-2.5 shadow-[0_12px_32px_rgba(21,24,30,0.08)] backdrop-blur-xl">
         {/* Left Brand Emblem + Title */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <Link
             href="/"
-            className="group flex min-w-0 items-center gap-2 sm:gap-3.5 focus-visible:outline-none"
+            className="group flex shrink-0 items-center gap-2 sm:gap-3 focus-visible:outline-none"
           >
             <BrandMark
               variant="adaptive"
               title={settings.shopName}
-              className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 text-foreground transition-transform duration-300 group-hover:scale-105"
+              className="h-9 w-9 sm:h-10 sm:w-10 xl:h-11 xl:w-11 shrink-0 text-foreground transition-transform duration-300 group-hover:scale-105"
             />
-            <div className="min-w-0">
-              <span className="block truncate font-display text-[14px] leading-none font-bold tracking-[0.1em] text-foreground uppercase sm:text-xl sm:tracking-[0.14em]">
+            <div className="shrink-0">
+              <span className="block whitespace-nowrap font-display text-[13px] leading-none font-bold tracking-[0.08em] text-foreground uppercase sm:text-base xl:text-lg xl:tracking-[0.12em]">
                 {settings.shopName}
               </span>
-              <span className="mt-1 flex items-center gap-1.5 truncate font-mono text-[8px] sm:text-[9px] font-semibold tracking-[0.2em] text-accent uppercase">
+              <span className="mt-1 flex items-center gap-1.5 whitespace-nowrap font-mono text-[8px] sm:text-[8.5px] xl:text-[9px] font-semibold tracking-[0.18em] xl:tracking-[0.2em] text-accent uppercase">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5AA2E6]" />
-                <span className="sm:hidden">SAPPHIRE RX LAB</span>
-                <span className="hidden truncate sm:inline">
+                <span className="xl:hidden">SAPPHIRE RX LAB</span>
+                <span className="hidden xl:inline">
                   SAPPHIRE RX LAB · {settings.addressCity.toUpperCase()}
                 </span>
               </span>
@@ -74,7 +74,7 @@ export async function Header() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Send prescription or inquire via WhatsApp"
-              className="group hidden sm:inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-[#15181E] bg-[#15181E] px-3 py-1.5 sm:px-4 sm:py-2 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.12em] text-[#F4F2EC] uppercase shadow-[0_6px_18px_rgba(21,24,30,0.18)] transition-all hover:-translate-y-0.5 hover:border-[#5AA2E6]"
+              className="group hidden sm:inline-flex items-center gap-1.5 xl:gap-2 whitespace-nowrap rounded-full border border-[#15181E] bg-[#15181E] px-3 py-1.5 xl:px-4 xl:py-2 font-mono text-[10px] xl:text-[11px] font-semibold tracking-[0.1em] xl:tracking-[0.12em] text-[#F4F2EC] uppercase shadow-[0_6px_18px_rgba(21,24,30,0.18)] transition-all hover:-translate-y-0.5 hover:border-[#5AA2E6]"
             >
               <span className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-[#7EC0FF] shadow-[0_0_8px_#7EC0FF]" />
               <span>Send Rx</span>

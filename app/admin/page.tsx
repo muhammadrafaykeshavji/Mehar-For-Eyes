@@ -447,15 +447,14 @@ export default function AdminDashboardPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`min-h-9 rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                    statusFilter === tab.id
+                  className={`min-h-9 rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${statusFilter === tab.id
                       ? tab.id === "low_stock"
                         ? "border-amber-500 bg-amber-500 text-slate-950"
                         : "border-accent bg-accent text-white"
                       : tab.id === "low_stock" && stats.lowStock > 0
                         ? "border-amber-500/40 bg-amber-500/10 text-amber-400 hover:border-amber-400"
                         : "border-foreground/15 bg-background text-foreground/75 hover:border-accent"
-                  }`}
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -667,7 +666,7 @@ export default function AdminDashboardPage() {
 
                       <td className="whitespace-nowrap px-3 py-4 text-xs font-semibold text-foreground">
                         {typeof product.price === "number"
-                          ? `Rs. ${product.price.toLocaleString("en-PK")}`
+                          ? `PKR ${product.price.toLocaleString("en-PK")}`
                           : "On request"}
                       </td>
 
@@ -677,13 +676,12 @@ export default function AdminDashboardPage() {
                           disabled={isBusy}
                           onClick={() => toggleStock(product)}
                           aria-pressed={product.inStock}
-                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
-                            !product.inStock
+                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${!product.inStock
                               ? "border-foreground/20 bg-background text-foreground/60 hover:border-accent"
                               : isLowStock(product)
                                 ? "border-amber-500/40 bg-amber-500/15 text-amber-400 hover:border-amber-400"
                                 : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
-                          }`}
+                            }`}
                         >
                           {!product.inStock
                             ? "○ Out of Stock"
@@ -701,11 +699,10 @@ export default function AdminDashboardPage() {
                           disabled={isBusy}
                           onClick={() => toggleFeatured(product)}
                           aria-pressed={product.featured}
-                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
-                            product.featured
+                          className={`inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${product.featured
                               ? "border-accent/40 bg-accent/15 text-accent"
                               : "border-foreground/20 bg-background text-foreground/60 hover:border-accent"
-                          }`}
+                            }`}
                         >
                           {product.featured ? "★ Featured" : "Standard"}
                         </button>

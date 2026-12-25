@@ -9,6 +9,9 @@ import {
 import { ProductImage } from "@/components/ProductImage";
 import { VirtualTryOnModal } from "@/components/VirtualTryOnModal";
 
+const LOUPE_SIZE = 176;
+const LOUPE_ZOOM = 2.6;
+
 type ProductGalleryProps = {
   images: string[];
   productName: string;
@@ -36,9 +39,20 @@ export function ProductGallery({
 
   const [magnifierEnabled, setMagnifierEnabled] = useState<boolean>(true);
   const [loupeVisible, setLoupeVisible] = useState<boolean>(false);
-  const [loupePos, setLoupePos] = useState<{ x: number; y: number }>({
-    x: 50,
-    y: 50,
+  const [loupeMetrics, setLoupeMetrics] = useState<{
+    relX: number;
+    relY: number;
+    px: number;
+    py: number;
+    stageW: number;
+    stageH: number;
+  }>({
+    relX: 50,
+    relY: 50,
+    px: 0,
+    py: 0,
+    stageW: 0,
+    stageH: 0,
   });
 
   const [tryOnOpen, setTryOnOpen] = useState<boolean>(false);
@@ -85,11 +99,15 @@ export function ProductGallery({
   function onMouseMove(e: MouseEvent<HTMLDivElement>) {
     if (stageRef.current) {
       const rect = stageRef.current.getBoundingClientRect();
-      const relX = ((e.clientX - rect.left) / rect.width) * 100;
-      const relY = ((e.clientY - rect.top) / rect.height) * 100;
-      setLoupePos({
-        x: Math.max(0, Math.min(100, relX)),
-        y: Math.max(0, Math.min(100, relY)),
+      const clampedPx = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      const clampedPy = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      setLoupeMetrics({
+        relX: rect.width > 0 ? (clampedPx / rect.width) * 100 : 50,
+        relY: rect.height > 0 ? (clampedPy / rect.height) * 100 : 50,
+        px: clampedPx,
+        py: clampedPy,
+        stageW: rect.width,
+        stageH: rect.height,
       });
     }
 
@@ -225,23 +243,40 @@ export function ProductGallery({
           />
         </div>
 
-        {/* Interactive Optical Magnifying Glass Loupe (2.6x Magnification) */}
-        {magnifierEnabled && loupeVisible && zoomLevel === 1 ? (
+        {/* Interactive Optical Magnifying Glass Loupe (2.6x True Magnification) */}
+        {magnifierEnabled &&
+        loupeVisible &&
+        zoomLevel === 1 &&
+        loupeMetrics.stageW > 0 ? (
           <div
             style={{
-              left: `${loupePos.x}%`,
-              top: `${loupePos.y}%`,
-              backgroundImage: `url("${active}")`,
-              backgroundRepeat: "no-repeat",
-              backgroundSize: "260% 260%",
-              backgroundPosition: `${loupePos.x}% ${loupePos.y}%`,
+              left: `${loupeMetrics.relX}%`,
+              top: `${loupeMetrics.relY}%`,
+              width: `${LOUPE_SIZE}px`,
+              height: `${LOUPE_SIZE}px`,
             }}
-            className="pointer-events-none absolute z-20 hidden h-40 w-40 sm:h-44 sm:w-44 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#5AA2E6] bg-white shadow-[0_0_0_6px_rgba(21,24,30,0.22),0_20px_50px_rgba(0,0,0,0.35)] sm:block"
+            className="pointer-events-none absolute z-20 hidden -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-2 border-[#5AA2E6] bg-white shadow-[0_0_0_6px_rgba(21,24,30,0.22),0_20px_50px_rgba(0,0,0,0.35)] sm:block"
           >
+            <div
+              style={{
+                width: `${loupeMetrics.stageW}px`,
+                height: `${loupeMetrics.stageH}px`,
+                transform: `translate(${LOUPE_SIZE / 2 - loupeMetrics.px * LOUPE_ZOOM}px, ${LOUPE_SIZE / 2 - loupeMetrics.py * LOUPE_ZOOM}px) scale(${LOUPE_ZOOM})`,
+                transformOrigin: "0 0",
+              }}
+              className="relative"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={active}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            </div>
             {/* Crosshair inside Magnifier */}
             <span className="absolute top-1/2 left-0 h-px w-full bg-[#5AA2E6]/35" />
             <span className="absolute top-0 left-1/2 h-full w-px bg-[#5AA2E6]/35" />
-            <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#15181E]/90 px-2 py-0.5 font-mono text-[7.5px] sm:text-[8px] font-bold tracking-widest text-[#99CEFF]">
+            <span className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#15181E]/90 px-2 py-0.5 font-mono text-[7.5px] sm:text-[8px] font-bold tracking-widest text-[#99CEFF]">
               2.6× OPTICAL LOUPE
             </span>
           </div>

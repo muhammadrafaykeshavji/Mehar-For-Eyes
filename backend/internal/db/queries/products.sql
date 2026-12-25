@@ -1,7 +1,11 @@
 -- name: ListProducts :many
 SELECT * FROM products
 WHERE (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
-  AND (sqlc.narg('gender')::text IS NULL OR gender = sqlc.narg('gender'))
+  AND (
+      sqlc.narg('gender')::text IS NULL
+      OR gender = sqlc.narg('gender')
+      OR (sqlc.narg('gender') IN ('men', 'women') AND gender = 'unisex')
+  )
   AND (sqlc.narg('frame_shape')::text IS NULL OR frame_shape = sqlc.narg('frame_shape'))
   AND (sqlc.narg('featured')::boolean IS NULL OR featured = sqlc.narg('featured'))
   AND (sqlc.narg('in_stock')::boolean IS NULL OR in_stock = sqlc.narg('in_stock'))

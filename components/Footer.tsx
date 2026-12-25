@@ -2,6 +2,11 @@ import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandLogo";
 import { getSiteSettings } from "@/lib/settings";
+import {
+  formatDisplayPhone,
+  getShopTelHref,
+  tryBuildWhatsAppLink,
+} from "@/lib/whatsapp";
 
 export async function Footer() {
   "use cache";
@@ -10,6 +15,16 @@ export async function Footer() {
 
   const settings = await getSiteSettings();
   const currentYear = new Date().getFullYear();
+  const telHref = getShopTelHref(
+    settings.phoneNumber || settings.whatsappNumber,
+  );
+  const displayPhone = formatDisplayPhone(
+    settings.phoneNumber || settings.whatsappNumber,
+  );
+  const whatsappHref = tryBuildWhatsAppLink(
+    `Hi ${settings.shopName} — I'd like to ask about frames or send my prescription.`,
+    settings.whatsappNumber,
+  );
   const fullAddress = [
     settings.addressStreet,
     settings.addressCity,
@@ -20,7 +35,7 @@ export async function Footer() {
 
   return (
     <footer className="relative z-10 mt-auto border-t border-[#5AA2E6]/30 bg-[#15181E] text-[#F4F2EC]">
-      <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-8 lg:py-20">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-14 pb-24 sm:px-8 lg:pt-20">
         <div className="grid gap-10 border-b border-white/12 pb-12 sm:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <div className="flex items-center gap-3.5">
@@ -56,6 +71,28 @@ export async function Footer() {
             <p className="mt-2 font-mono text-xs text-[#9FB1C6]">
               {settings.openingHours}
             </p>
+            {(telHref && displayPhone) || whatsappHref ? (
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs">
+                {telHref && displayPhone ? (
+                  <a
+                    href={telHref}
+                    className="text-[#82C3FF] transition-colors hover:text-white"
+                  >
+                    {displayPhone}
+                  </a>
+                ) : null}
+                {whatsappHref ? (
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#CBD2DC] transition-colors hover:text-[#82C3FF]"
+                  >
+                    WhatsApp Desk ↗
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="lg:col-span-3">

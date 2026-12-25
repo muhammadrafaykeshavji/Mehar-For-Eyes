@@ -134,14 +134,14 @@ function HeaderNavChrome({
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className={`group inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-mono text-[11px] tracking-[0.12em] uppercase transition-all ${
+                  className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 xl:px-3.5 xl:py-2 font-mono text-[10.5px] xl:text-[11px] tracking-[0.08em] xl:tracking-[0.12em] uppercase transition-all ${
                     active
                       ? "border border-[#5AA2E6]/50 bg-[#15181E] font-bold text-[#F4F2EC] shadow-[0_4px_14px_rgba(21,24,30,0.18)]"
                       : "text-foreground/75 hover:bg-surface/80 hover:text-foreground"
                   }`}
                 >
                   <span
-                    className={`text-[9.5px] ${
+                    className={`hidden xl:inline text-[9.5px] ${
                       active ? "text-[#7EC0FF]" : "text-accent"
                     }`}
                   >

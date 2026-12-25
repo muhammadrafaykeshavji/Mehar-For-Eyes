@@ -572,7 +572,7 @@ export function HeroShowcase({
                     </Link>
                     <span className="shrink-0 rounded-full bg-[#D8ECFF] px-2 py-0.5 font-bold text-[#2B6CB0]">
                       {activeProduct.price
-                        ? `Rs ${activeProduct.price.toLocaleString()}`
+                        ? `PKR ${activeProduct.price.toLocaleString()}`
                         : "Rx"}
                     </span>
                   </div>

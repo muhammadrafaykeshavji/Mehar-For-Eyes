@@ -338,7 +338,7 @@ export default function WhatsAppFloat({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Open Optical AI Stylist & Help Guide"
-        className="group flex items-center gap-2 rounded-full border-2 border-[#5AA2E6] bg-[#15181E] px-3.5 py-2.5 sm:px-4 sm:py-3 text-[#F4F2EC] shadow-[0_14px_34px_rgba(21,24,30,0.35)] transition-all hover:-translate-y-0.5 hover:border-[#7EC0FF]"
+        className="group flex items-center gap-2 rounded-full border-2 border-[#5AA2E6] bg-[#15181E] px-3 py-2 sm:px-3.5 sm:py-2.5 text-[#F4F2EC] shadow-[0_14px_34px_rgba(21,24,30,0.35)] transition-all hover:-translate-y-0.5 hover:border-[#7EC0FF]"
       >
         <span className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-[#5AA2E6] font-mono text-[10px] sm:text-[11px] font-bold text-[#15181E]">
           AI

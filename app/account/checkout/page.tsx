@@ -161,8 +161,24 @@ export default function CustomerCheckoutPage() {
   }
 
   if (placedOrder) {
-    const waText = `Hi ${shopName} — I just placed order *${placedOrder.orderNumber}* (PKR ${placedOrder.totalPkr.toLocaleString()}) under ${placedOrder.customerName} (${placedOrder.customerPhone}).`;
-    const waLink = tryBuildWhatsAppLink(waText, shopWhatsapp);
+    const itemLines = placedOrder.items.map((item, idx) => {
+      const lineTotal = item.unitPricePkr * item.quantity;
+      const brandPart = item.productBrand ? ` (${item.productBrand})` : "";
+      return `${idx + 1}. ${item.productName}${brandPart} — ${item.lensPackage} ×${item.quantity} (PKR ${lineTotal.toLocaleString()})`;
+    });
+    const addressLine = placedOrder.shippingAddress
+      ? `${placedOrder.shippingAddress}, ${placedOrder.shippingCity}`
+      : placedOrder.shippingCity;
+    const waParts = [
+      `Hi ${shopName} — I just placed order *${placedOrder.orderNumber}*.`,
+      "",
+      ...(itemLines.length > 0 ? ["*Items:*", ...itemLines, ""] : []),
+      `*Total:* PKR ${placedOrder.totalPkr.toLocaleString()}`,
+      `*Payment:* ${PAYMENT_METHOD_LABELS[placedOrder.paymentMethod]}`,
+      `*Name:* ${placedOrder.customerName} (${placedOrder.customerPhone})`,
+      addressLine ? `*Delivery:* ${addressLine}` : "",
+    ].filter((line, idx, arr) => line !== "" || arr[idx - 1] !== "");
+    const waLink = tryBuildWhatsAppLink(waParts.join("\n"), shopWhatsapp);
 
     return (
       <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:py-16">
@@ -181,7 +197,29 @@ export default function CustomerCheckoutPage() {
             has been recorded and is now visible in your Client Portal.
           </p>
 
-          <div className="mt-6 rounded-2xl border border-foreground/12 bg-[#DCE2EC]/65 p-4 text-xs space-y-2">
+          <div className="mt-6 rounded-2xl border border-foreground/12 bg-[#DCE2EC]/65 p-4 text-xs space-y-2.5">
+            {placedOrder.items.length > 0 ? (
+              <ul className="space-y-1.5 border-b border-foreground/10 pb-2.5">
+                {placedOrder.items.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground">
+                        {item.productName} × {item.quantity}
+                      </p>
+                      <p className="text-[11px] text-foreground/65">
+                        {item.lensPackage}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono font-semibold text-foreground">
+                      PKR {(item.unitPricePkr * item.quantity).toLocaleString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <div className="flex justify-between">
               <span className="text-foreground/65">Order Total</span>
               <span className="font-mono font-bold">
@@ -253,6 +291,15 @@ export default function CustomerCheckoutPage() {
   }
 
   if (!authLoading && !customer) {
+    const guestLines = cart.map((item, idx) => {
+      const unit = item.framePricePkr + item.lensPricePkr;
+      return `${idx + 1}. ${item.productName} (${item.productBrand}) — ${item.lensPackage} ×${item.quantity} (PKR ${(unit * item.quantity).toLocaleString()})`;
+    });
+    const guestWaLink = tryBuildWhatsAppLink(
+      `Hi ${shopName} — I'd like to order:\n${guestLines.join("\n")}\nEstimated Total: PKR ${cartSubtotal.toLocaleString()}`,
+      shopWhatsapp,
+    );
+
     return (
       <div className="mx-auto w-full max-w-xl px-4 py-14">
         <div className="rounded-3xl border border-foreground/15 bg-background/95 p-6 text-center shadow-xl sm:p-8">
@@ -281,6 +328,18 @@ export default function CustomerCheckoutPage() {
               Create Account
             </Link>
           </div>
+          {guestWaLink ? (
+            <div className="mt-5 border-t border-foreground/10 pt-4">
+              <a
+                href={guestWaLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center rounded-full border border-[#5AA2E6] bg-[#D8ECFF] px-5 py-2.5 font-mono text-[11px] font-bold tracking-wider text-[#15181E] uppercase transition hover:bg-[#5AA2E6]"
+              >
+                Order via WhatsApp Instead ↗
+              </a>
+            </div>
+          ) : null}
         </div>
       </div>
     );

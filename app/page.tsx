@@ -8,7 +8,11 @@ import { HeroShowcase } from "@/components/HeroShowcase";
 import { LensGuideSection } from "@/components/LensGuideSection";
 import { getFeatured, getProducts } from "@/lib/products";
 import { getSiteSettings } from "@/lib/settings";
-import { getShopTelHref, tryBuildWhatsAppLink } from "@/lib/whatsapp";
+import {
+  formatDisplayPhone,
+  getShopTelHref,
+  tryBuildWhatsAppLink,
+} from "@/lib/whatsapp";
 
 export default async function HomePage() {
   "use cache";
@@ -34,6 +38,9 @@ export default async function HomePage() {
     settings.whatsappNumber,
   );
   const telHref = getShopTelHref(
+    settings.phoneNumber || settings.whatsappNumber,
+  );
+  const displayPhone = formatDisplayPhone(
     settings.phoneNumber || settings.whatsappNumber,
   );
 
@@ -266,7 +273,9 @@ export default async function HomePage() {
                     className="inline-flex min-h-11 items-center justify-center border border-accent bg-accent px-6 py-2.5 font-mono text-xs font-bold tracking-wider text-background uppercase transition hover:opacity-90"
                     style={{ borderRadius: "var(--radius-btn)" }}
                   >
-                    Call Optical Desk
+                    {displayPhone
+                      ? `Call Optical Desk · ${displayPhone}`
+                      : "Call Optical Desk"}
                   </a>
                 ) : null}
                 {whatsappHref ? (
