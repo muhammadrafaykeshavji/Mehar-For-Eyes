@@ -17,7 +17,7 @@ export async function Header() {
   );
 
   return (
-    <header className="sticky top-2 sm:top-3 z-40 mx-auto w-full max-w-7xl px-3 sm:px-8">
+    <header className="sticky top-2 sm:top-3 z-40 mx-auto mt-3 sm:mt-4 w-full max-w-7xl px-3 sm:px-8">
       {/* Main Responsive Header Pill */}
       <div className="flex items-center justify-between gap-2 xl:gap-4 rounded-full border border-foreground/15 bg-background/90 px-3 py-2 sm:px-4 xl:px-6 xl:py-2.5 shadow-[0_12px_32px_rgba(21,24,30,0.08)] backdrop-blur-xl">
         {/* Left Brand Emblem + Title */}
