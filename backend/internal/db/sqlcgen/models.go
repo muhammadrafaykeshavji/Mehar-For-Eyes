@@ -107,4 +107,7 @@ type SiteSetting struct {
 	ShowOnlineOrdering    bool               `json:"show_online_ordering"`
 	ShowAppointments      bool               `json:"show_appointments"`
 	ShowWallpaperSwitcher bool               `json:"show_wallpaper_switcher"`
+	ShowLensesTab         bool               `json:"show_lenses_tab"`
+	ShowGalleryTab        bool               `json:"show_gallery_tab"`
+	ShowMedicinesTab      bool               `json:"show_medicines_tab"`
 }

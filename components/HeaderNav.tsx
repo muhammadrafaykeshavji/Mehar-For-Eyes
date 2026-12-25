@@ -1,25 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const navItems = [
-  { num: "01", href: "/", label: "Flagship", match: "home" },
-  { num: "02", href: "/collection", label: "Archive", match: "all" },
-  {
-    num: "03",
-    href: "/collection?category=eyeglasses",
-    label: "Optical",
-    match: "eyeglasses",
-  },
-  {
-    num: "04",
-    href: "/collection?category=sunglasses",
-    label: "Sun",
-    match: "sunglasses",
-  },
-  { num: "05", href: "/about", label: "Atelier", match: "about" },
+type NavMatch =
+  | "home"
+  | "collection"
+  | "lenses"
+  | "gallery"
+  | "medicines"
+  | "about";
+
+type NavItem = {
+  num: string;
+  href: string;
+  label: string;
+  match: NavMatch;
+  hasDropdown?: boolean;
+};
+
+const COLLECTION_LINKS = [
+  { href: "/collection", label: "All Frames" },
+  { href: "/collection?category=eyeglasses", label: "Eyeglasses (Optical)" },
+  { href: "/collection?category=sunglasses", label: "Sunglasses" },
+  { href: "/collection?gender=men", label: "Men" },
+  { href: "/collection?gender=women", label: "Women" },
+  { href: "/collection?gender=kids", label: "Kids" },
 ] as const;
 
 interface HeaderNavProps {
@@ -27,27 +34,62 @@ interface HeaderNavProps {
   telHref?: string | null;
   shopName?: string;
   city?: string;
+  showLensesTab?: boolean;
+  showGalleryTab?: boolean;
+  showMedicinesTab?: boolean;
 }
 
-function isItemActive(
-  match: (typeof navItems)[number]["match"],
-  pathname: string,
-  category: string | null,
-) {
+function buildNavItems({
+  showLensesTab = true,
+  showGalleryTab = false,
+  showMedicinesTab = false,
+}: Pick<
+  HeaderNavProps,
+  "showLensesTab" | "showGalleryTab" | "showMedicinesTab"
+>): NavItem[] {
+  const raw: Array<Omit<NavItem, "num">> = [
+    { href: "/", label: "Home", match: "home" },
+    {
+      href: "/collection",
+      label: "Collection",
+      match: "collection",
+      hasDropdown: true,
+    },
+  ];
+  if (showLensesTab) {
+    raw.push({ href: "/lenses", label: "Lenses", match: "lenses" });
+  }
+  if (showGalleryTab) {
+    raw.push({ href: "/gallery", label: "Gallery", match: "gallery" });
+  }
+  if (showMedicinesTab) {
+    raw.push({ href: "/medicines", label: "Medicines", match: "medicines" });
+  }
+  raw.push({ href: "/about", label: "About", match: "about" });
+
+  return raw.map((item, idx) => ({
+    ...item,
+    num: String(idx + 1).padStart(2, "0"),
+  }));
+}
+
+function isItemActive(match: NavMatch, pathname: string) {
   if (match === "home") {
     return pathname === "/";
   }
-  if (match === "all") {
+  if (match === "collection") {
     return (
-      (pathname === "/collection" && !category) ||
-      (pathname.startsWith("/collection/") && pathname !== "/collection")
+      pathname === "/collection" || pathname.startsWith("/collection/")
     );
   }
-  if (match === "eyeglasses") {
-    return pathname === "/collection" && category === "eyeglasses";
+  if (match === "lenses") {
+    return pathname.startsWith("/lenses");
   }
-  if (match === "sunglasses") {
-    return pathname === "/collection" && category === "sunglasses";
+  if (match === "gallery") {
+    return pathname.startsWith("/gallery");
+  }
+  if (match === "medicines") {
+    return pathname.startsWith("/medicines");
   }
   if (match === "about") {
     return pathname.startsWith("/about");
@@ -55,12 +97,15 @@ function isItemActive(
   return false;
 }
 
-/** Suspense fallback: same chrome as HeaderNav, no useSearchParams (avoids hydration mismatch). */
+/** Suspense fallback: same chrome as HeaderNav, no usePathname mismatch. */
 export function HeaderNavFallback({
   whatsappHref,
   telHref,
   shopName = "Mehar for Eyes",
   city = "Karachi",
+  showLensesTab = true,
+  showGalleryTab = false,
+  showMedicinesTab = false,
 }: HeaderNavProps) {
   return (
     <HeaderNavChrome
@@ -68,8 +113,10 @@ export function HeaderNavFallback({
       telHref={telHref}
       shopName={shopName}
       city={city}
+      showLensesTab={showLensesTab}
+      showGalleryTab={showGalleryTab}
+      showMedicinesTab={showMedicinesTab}
       pathname="/"
-      category={null}
       disableActive
     />
   );
@@ -80,10 +127,11 @@ export function HeaderNav({
   telHref,
   shopName = "Mehar for Eyes",
   city = "Karachi",
+  showLensesTab = true,
+  showGalleryTab = false,
+  showMedicinesTab = false,
 }: HeaderNavProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const category = searchParams.get("category");
 
   return (
     <HeaderNavChrome
@@ -91,8 +139,10 @@ export function HeaderNav({
       telHref={telHref}
       shopName={shopName}
       city={city}
+      showLensesTab={showLensesTab}
+      showGalleryTab={showGalleryTab}
+      showMedicinesTab={showMedicinesTab}
       pathname={pathname}
-      category={category}
     />
   );
 }
@@ -102,15 +152,21 @@ function HeaderNavChrome({
   telHref,
   shopName,
   city,
+  showLensesTab = true,
+  showGalleryTab = false,
+  showMedicinesTab = false,
   pathname,
-  category,
   disableActive = false,
 }: HeaderNavProps & {
   pathname: string;
-  category: string | null;
   disableActive?: boolean;
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navItems = buildNavItems({
+    showLensesTab,
+    showGalleryTab,
+    showMedicinesTab,
+  });
 
   useEffect(() => {
     if (mobileMenuOpen) {
@@ -128,10 +184,12 @@ function HeaderNavChrome({
       <nav aria-label="Primary Desktop" className="hidden lg:block">
         <ul className="flex items-center gap-1">
           {navItems.map((item) => {
-            const active =
-              !disableActive && isItemActive(item.match, pathname, category);
+            const active = !disableActive && isItemActive(item.match, pathname);
             return (
-              <li key={item.href}>
+              <li
+                key={item.href}
+                className={item.hasDropdown ? "group/col relative" : undefined}
+              >
                 <Link
                   href={item.href}
                   className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 xl:px-3.5 xl:py-2 font-mono text-[10.5px] xl:text-[11px] tracking-[0.08em] xl:tracking-[0.12em] uppercase transition-all ${
@@ -148,7 +206,36 @@ function HeaderNavChrome({
                     {item.num} /
                   </span>
                   <span>{item.label}</span>
+                  {item.hasDropdown ? (
+                    <span
+                      aria-hidden="true"
+                      className={`text-[9px] transition-transform duration-200 group-hover/col:rotate-180 ${
+                        active ? "text-[#7EC0FF]" : "text-foreground/50"
+                      }`}
+                    >
+                      ▾
+                    </span>
+                  ) : null}
                 </Link>
+
+                {item.hasDropdown ? (
+                  <div className="invisible absolute left-1/2 top-full z-50 w-52 -translate-x-1/2 pt-2 opacity-0 transition-all duration-150 group-hover/col:visible group-hover/col:opacity-100 group-focus-within/col:visible group-focus-within/col:opacity-100">
+                    <div className="overflow-hidden rounded-2xl border border-foreground/15 bg-background/95 p-1.5 shadow-[0_18px_40px_rgba(21,24,30,0.16)] backdrop-blur-xl">
+                      {COLLECTION_LINKS.map((sub) => (
+                        <Link
+                          key={sub.href}
+                          href={sub.href}
+                          className="flex items-center justify-between rounded-xl px-3.5 py-2 font-mono text-[10.5px] font-medium tracking-wider text-foreground/85 uppercase transition-colors hover:bg-[#15181E] hover:text-[#99CEFF]"
+                        >
+                          <span>{sub.label}</span>
+                          <span aria-hidden="true" className="text-[10px]">
+                            →
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -193,8 +280,7 @@ function HeaderNavChrome({
               <ul className="mt-4 space-y-2">
                 {navItems.map((item) => {
                   const active =
-                    !disableActive &&
-                    isItemActive(item.match, pathname, category);
+                    !disableActive && isItemActive(item.match, pathname);
                   return (
                     <li key={item.href}>
                       <Link
@@ -216,6 +302,20 @@ function HeaderNavChrome({
                           {active ? "● ACTIVE" : "→"}
                         </span>
                       </Link>
+                      {item.hasDropdown ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5 pl-3">
+                          {COLLECTION_LINKS.slice(1).map((sub) => (
+                            <Link
+                              key={sub.href}
+                              href={sub.href}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className="rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-[10px] tracking-wider text-[#CBD2DC] uppercase transition hover:border-[#5AA2E6] hover:text-[#99CEFF]"
+                            >
+                              {sub.label.replace(" (Optical)", "")}
+                            </Link>
+                          ))}
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}

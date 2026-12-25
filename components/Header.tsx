@@ -54,6 +54,9 @@ export async function Header() {
               telHref={telHref}
               shopName={settings.shopName}
               city={settings.addressCity}
+              showLensesTab={settings.showLensesTab}
+              showGalleryTab={settings.showGalleryTab}
+              showMedicinesTab={settings.showMedicinesTab}
             />
           }
         >
@@ -62,6 +65,9 @@ export async function Header() {
             telHref={telHref}
             shopName={settings.shopName}
             city={settings.addressCity}
+            showLensesTab={settings.showLensesTab}
+            showGalleryTab={settings.showGalleryTab}
+            showMedicinesTab={settings.showMedicinesTab}
           />
         </Suspense>
 
@@ -86,11 +92,18 @@ export async function Header() {
       {/* Mobile & Tablet Quick-Nav Pill Strip (< lg) */}
       <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 pr-4 scrollbar-none lg:hidden">
         {[
-          { href: "/", label: "Flagship" },
-          { href: "/collection", label: "Archive" },
-          { href: "/collection?category=eyeglasses", label: "Optical" },
-          { href: "/collection?category=sunglasses", label: "Sun" },
-          { href: "/about", label: "Atelier" },
+          { href: "/", label: "Home" },
+          { href: "/collection", label: "Collection" },
+          ...(settings.showLensesTab
+            ? [{ href: "/lenses", label: "Lenses" }]
+            : []),
+          ...(settings.showGalleryTab
+            ? [{ href: "/gallery", label: "Gallery" }]
+            : []),
+          ...(settings.showMedicinesTab
+            ? [{ href: "/medicines", label: "Medicines" }]
+            : []),
+          { href: "/about", label: "About" },
           ...(settings.showCustomerPortal
             ? [{ href: "/account", label: "Account" }]
             : []),

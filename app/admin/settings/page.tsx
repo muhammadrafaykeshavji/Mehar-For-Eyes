@@ -907,6 +907,84 @@ function AdminSettingsContent() {
                   </div>
                 </div>
 
+                {/* Navigation Tabs & Extra Sections */}
+                <div className="space-y-3 border-t border-foreground/10 pt-5">
+                  <div>
+                    <h3 className="font-display text-base text-foreground">
+                      Navigation Tabs &amp; Extra Sections
+                    </h3>
+                    <p className="text-xs text-foreground/60">
+                      Turn storefront navbar tabs and standalone pages on or off
+                      anytime. Changes apply to both Desktop &amp; Mobile menus.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-foreground/12 bg-background p-3.5">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Lenses &amp; Rx Lab Tab (/lenses)
+                      </p>
+                      <p className="text-xs text-foreground/60">
+                        Shows the Lenses tab in the navbar and enables the
+                        dedicated /lenses pricing &amp; prescription guide page.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable Lenses and Rx Lab tab"
+                      checked={form.showLensesTab}
+                      onChange={(e) =>
+                        updateField("showLensesTab", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-foreground/12 bg-background p-3.5">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Studio Gallery Tab (/gallery)
+                      </p>
+                      <p className="text-xs text-foreground/60">
+                        Default OFF. Turn ON anytime to show a Gallery tab in
+                        the navbar and publish your lookbook &amp; frame
+                        photography page.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable Studio Gallery tab"
+                      checked={form.showGalleryTab}
+                      onChange={(e) =>
+                        updateField("showGalleryTab", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-foreground/12 bg-background p-3.5">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Eye Medicines &amp; Care Tab (/medicines)
+                      </p>
+                      <p className="text-xs text-foreground/60">
+                        Default OFF. Turn ON anytime to show an Eye Medicines
+                        tab in the navbar and publish the ophthalmic care &amp;
+                        drops section.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      aria-label="Enable Eye Medicines and Care tab"
+                      checked={form.showMedicinesTab}
+                      onChange={(e) =>
+                        updateField("showMedicinesTab", e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                  </div>
+                </div>
+
                 {/* Interactive Face Shape Guide */}
                 <div className="border-t border-foreground/10 pt-5">
                   <div className="flex items-center justify-between">

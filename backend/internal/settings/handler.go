@@ -118,6 +118,9 @@ type Response struct {
 	ShowOnlineOrdering    bool         `json:"show_online_ordering"`
 	ShowAppointments      bool         `json:"show_appointments"`
 	ShowWallpaperSwitcher bool         `json:"show_wallpaper_switcher"`
+	ShowLensesTab         bool         `json:"show_lenses_tab"`
+	ShowGalleryTab        bool         `json:"show_gallery_tab"`
+	ShowMedicinesTab      bool         `json:"show_medicines_tab"`
 	UpdatedAt             time.Time    `json:"updated_at"`
 }
 
@@ -183,6 +186,9 @@ type Input struct {
 	ShowOnlineOrdering    *bool        `json:"show_online_ordering"`
 	ShowAppointments      *bool        `json:"show_appointments"`
 	ShowWallpaperSwitcher *bool        `json:"show_wallpaper_switcher"`
+	ShowLensesTab         *bool        `json:"show_lenses_tab"`
+	ShowGalleryTab        *bool        `json:"show_gallery_tab"`
+	ShowMedicinesTab      *bool        `json:"show_medicines_tab"`
 }
 
 var (
@@ -375,6 +381,9 @@ func DefaultSettings() Response {
 		ShowOnlineOrdering:    true,
 		ShowAppointments:      false,
 		ShowWallpaperSwitcher: false,
+		ShowLensesTab:         true,
+		ShowGalleryTab:        false,
+		ShowMedicinesTab:      false,
 		UpdatedAt:             time.Now().UTC(),
 	}
 }
@@ -856,6 +865,18 @@ func (in *Input) NormalizeAndValidate() (sqlcgen.UpsertSiteSettingsParams, error
 	if in.ShowWallpaperSwitcher != nil {
 		out.ShowWallpaperSwitcher = *in.ShowWallpaperSwitcher
 	}
+	out.ShowLensesTab = true
+	if in.ShowLensesTab != nil {
+		out.ShowLensesTab = *in.ShowLensesTab
+	}
+	out.ShowGalleryTab = false
+	if in.ShowGalleryTab != nil {
+		out.ShowGalleryTab = *in.ShowGalleryTab
+	}
+	out.ShowMedicinesTab = false
+	if in.ShowMedicinesTab != nil {
+		out.ShowMedicinesTab = *in.ShowMedicinesTab
+	}
 
 	return out, nil
 }
@@ -948,6 +969,9 @@ func toResponse(row sqlcgen.SiteSetting) Response {
 		ShowOnlineOrdering:    row.ShowOnlineOrdering,
 		ShowAppointments:      row.ShowAppointments,
 		ShowWallpaperSwitcher: row.ShowWallpaperSwitcher,
+		ShowLensesTab:         row.ShowLensesTab,
+		ShowGalleryTab:        row.ShowGalleryTab,
+		ShowMedicinesTab:      row.ShowMedicinesTab,
 		UpdatedAt:             row.UpdatedAt.Time.UTC(),
 	}
 }

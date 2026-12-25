@@ -65,6 +65,9 @@ INSERT INTO site_settings (
     show_online_ordering,
     show_appointments,
     show_wallpaper_switcher,
+    show_lenses_tab,
+    show_gallery_tab,
+    show_medicines_tab,
     updated_at
 ) VALUES (
     1,
@@ -74,7 +77,7 @@ INSERT INTO site_settings (
     $31, $32, $33, $34, $35, $36, $37, $38, $39, $40,
     $41, $42, $43, $44, $45, $46, $47, $48, $49, $50,
     $51, $52, $53, $54, $55, $56, $57, $58, $59, $60,
-    $61, NOW()
+    $61, $62, $63, $64, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     shop_name = EXCLUDED.shop_name,
@@ -138,5 +141,8 @@ ON CONFLICT (id) DO UPDATE SET
     show_online_ordering = EXCLUDED.show_online_ordering,
     show_appointments = EXCLUDED.show_appointments,
     show_wallpaper_switcher = EXCLUDED.show_wallpaper_switcher,
+    show_lenses_tab = EXCLUDED.show_lenses_tab,
+    show_gallery_tab = EXCLUDED.show_gallery_tab,
+    show_medicines_tab = EXCLUDED.show_medicines_tab,
     updated_at = NOW()
 RETURNING *;

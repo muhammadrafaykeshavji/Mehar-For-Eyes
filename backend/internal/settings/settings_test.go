@@ -86,6 +86,9 @@ func (f *fakeStore) UpsertSiteSettings(_ context.Context, arg sqlcgen.UpsertSite
 		ShowOnlineOrdering:    arg.ShowOnlineOrdering,
 		ShowAppointments:      arg.ShowAppointments,
 		ShowWallpaperSwitcher: arg.ShowWallpaperSwitcher,
+		ShowLensesTab:         arg.ShowLensesTab,
+		ShowGalleryTab:        arg.ShowGalleryTab,
+		ShowMedicinesTab:      arg.ShowMedicinesTab,
 		UpdatedAt:             pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
 	}
 	return f.row, nil
@@ -237,6 +240,12 @@ func TestUpdateAndGetSettings(t *testing.T) {
 			Pins:        []HeroPin{},
 		},
 	}
+	lensesOff := false
+	galleryOn := true
+	medicinesOn := true
+	in.ShowLensesTab = &lensesOff
+	in.ShowGalleryTab = &galleryOn
+	in.ShowMedicinesTab = &medicinesOn
 	body2, _ := json.Marshal(in)
 	req2 := httptest.NewRequest(http.MethodPut, "/api/admin/settings", bytes.NewReader(body2))
 	rec2 := httptest.NewRecorder()
@@ -248,7 +257,7 @@ func TestUpdateAndGetSettings(t *testing.T) {
 	if err := json.Unmarshal(rec2.Body.Bytes(), &out2); err != nil {
 		t.Fatalf("unmarshal 2: %v", err)
 	}
-	if !out2.ShowVirtualTryOn || out2.ShowAiAssistant || out2.AiBusinessNotes != "Free home delivery across Lahore over Rs 5,000." || out2.ShowCustomerPortal || out2.ShowOnlineOrdering || !out2.ShowAppointments || !out2.ShowWallpaperSwitcher {
+	if !out2.ShowVirtualTryOn || out2.ShowAiAssistant || out2.AiBusinessNotes != "Free home delivery across Lahore over Rs 5,000." || out2.ShowCustomerPortal || out2.ShowOnlineOrdering || !out2.ShowAppointments || !out2.ShowWallpaperSwitcher || out2.ShowLensesTab || !out2.ShowGalleryTab || !out2.ShowMedicinesTab {
 		t.Fatalf("expected toggles updated cleanly, got %+v", out2)
 	}
 	if len(out2.HeroSlides) != 2 || out2.HeroSlides[1].ShowPins {

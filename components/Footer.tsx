@@ -33,6 +33,20 @@ export async function Footer() {
     .filter(Boolean)
     .join(", ");
 
+  const directoryLinks = [
+    { href: "/collection", label: "Frame Collection" },
+    ...(settings.showLensesTab
+      ? [{ href: "/lenses", label: "Lenses & Rx Lab" }]
+      : []),
+    ...(settings.showGalleryTab
+      ? [{ href: "/gallery", label: "Studio Gallery" }]
+      : []),
+    ...(settings.showMedicinesTab
+      ? [{ href: "/medicines", label: "Eye Medicines & Care" }]
+      : []),
+    { href: "/about", label: "About & Visit Studio" },
+  ];
+
   return (
     <footer className="relative z-10 mt-auto border-t border-[#5AA2E6]/30 bg-[#15181E] text-[#F4F2EC]">
       <div className="mx-auto w-full max-w-7xl px-4 pt-14 pb-24 sm:px-8 lg:pt-20">
@@ -100,38 +114,16 @@ export async function Footer() {
               DIRECTORY
             </p>
             <ul className="mt-3 space-y-2.5 font-mono text-xs tracking-wider text-[#CBD2DC] uppercase">
-              <li>
-                <Link
-                  href="/collection"
-                  className="transition-colors hover:text-[#82C3FF]"
-                >
-                  01 // Full Frame Archive
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/collection?category=eyeglasses"
-                  className="transition-colors hover:text-[#82C3FF]"
-                >
-                  02 // Prescription Optical
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/collection?category=sunglasses"
-                  className="transition-colors hover:text-[#82C3FF]"
-                >
-                  03 // Polarized Sun
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/about"
-                  className="transition-colors hover:text-[#82C3FF]"
-                >
-                  04 // About the Atelier
-                </Link>
-              </li>
+              {directoryLinks.map((item, idx) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="transition-colors hover:text-[#82C3FF]"
+                  >
+                    {String(idx + 1).padStart(2, "0")} {"//"} {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         </div>

@@ -106,6 +106,9 @@ export interface SiteSettings {
   showOnlineOrdering: boolean;
   showAppointments: boolean;
   showWallpaperSwitcher: boolean;
+  showLensesTab: boolean;
+  showGalleryTab: boolean;
+  showMedicinesTab: boolean;
   updatedAt?: string;
 }
 
@@ -198,6 +201,9 @@ export interface ApiSiteSettingsPayload {
   show_online_ordering?: boolean;
   show_appointments?: boolean;
   show_wallpaper_switcher?: boolean;
+  show_lenses_tab?: boolean;
+  show_gallery_tab?: boolean;
+  show_medicines_tab?: boolean;
   updated_at?: string;
 }
 
@@ -419,6 +425,9 @@ export const defaultSiteSettings: SiteSettings = {
   showOnlineOrdering: true,
   showAppointments: false,
   showWallpaperSwitcher: false,
+  showLensesTab: true,
+  showGalleryTab: false,
+  showMedicinesTab: false,
 };
 
 export function resolveActiveThemeColors(s: SiteSettings): {
@@ -632,6 +641,10 @@ export function mapApiToSiteSettings(raw: ApiSiteSettingsPayload): SiteSettings 
       raw.show_appointments ?? defaultSiteSettings.showAppointments,
     showWallpaperSwitcher:
       raw.show_wallpaper_switcher ?? defaultSiteSettings.showWallpaperSwitcher,
+    showLensesTab: raw.show_lenses_tab ?? defaultSiteSettings.showLensesTab,
+    showGalleryTab: raw.show_gallery_tab ?? defaultSiteSettings.showGalleryTab,
+    showMedicinesTab:
+      raw.show_medicines_tab ?? defaultSiteSettings.showMedicinesTab,
     updatedAt: raw.updated_at,
   };
 }
@@ -738,5 +751,8 @@ export function mapSiteSettingsToApi(s: SiteSettings): ApiSiteSettingsPayload {
     show_online_ordering: s.showOnlineOrdering,
     show_appointments: s.showAppointments,
     show_wallpaper_switcher: s.showWallpaperSwitcher,
+    show_lenses_tab: s.showLensesTab,
+    show_gallery_tab: s.showGalleryTab,
+    show_medicines_tab: s.showMedicinesTab,
   };
 }

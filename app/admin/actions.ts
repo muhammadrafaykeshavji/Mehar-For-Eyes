@@ -39,6 +39,9 @@ export async function revalidateCatalog(slug?: string) {
   revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/collection");
+  revalidatePath("/lenses");
+  revalidatePath("/gallery");
+  revalidatePath("/medicines");
   revalidatePath("/about");
   revalidatePath("/account");
   revalidatePath("/account/checkout");
