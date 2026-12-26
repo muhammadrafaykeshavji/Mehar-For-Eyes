@@ -146,6 +146,8 @@ func TestNormalizeTrackingPhone(t *testing.T) {
 		{"+92 300 1234567", "923001234567"},
 		{"00923001234567", "923001234567"},
 		{"923001234567", "923001234567"},
+		{"3001234567", "923001234567"},
+		{"300-123-4567", "923001234567"},
 		{"  0321 9876543 ", "923219876543"},
 		{"", ""},
 	}
@@ -183,12 +185,13 @@ func TestValidateCreateOrderRequestGuestRules(t *testing.T) {
 		Quantity:    1,
 	}
 
-	// Valid guest bank_transfer without street address or email
+	// Valid guest bank_transfer with street address (no email required)
 	req := createOrderRequest{
-		CustomerName:  "Ali Raza",
-		CustomerPhone: "0300-1234567",
-		PaymentMethod: "bank_transfer",
-		Items:         []struct {
+		CustomerName:    "Ali Raza",
+		CustomerPhone:   "0300-1234567",
+		ShippingAddress: "House 12, Block 6, PECHS",
+		PaymentMethod:   "bank_transfer",
+		Items: []struct {
 			ProductID   string `json:"productId"`
 			LensPackage string `json:"lensPackage"`
 			Quantity    int    `json:"quantity"`
@@ -200,11 +203,41 @@ func TestValidateCreateOrderRequestGuestRules(t *testing.T) {
 		t.Fatalf("unexpected defaults: city=%q pm=%q", city, pm)
 	}
 
+	// bank_transfer requires street address
+	bankNoAddr := req
+	bankNoAddr.ShippingAddress = ""
+	if _, _, _, _, _, _, err := validateCreateOrderRequest(&bankNoAddr, false); err == nil {
+		t.Fatal("expected bank_transfer without shippingAddress to fail")
+	}
+
+	// pay_at_shop allows empty street address
+	pickupNoAddr := req
+	pickupNoAddr.PaymentMethod = "pay_at_shop"
+	pickupNoAddr.ShippingAddress = ""
+	if _, _, _, _, _, _, err := validateCreateOrderRequest(&pickupNoAddr, false); err != nil {
+		t.Fatalf("expected pay_at_shop without shippingAddress to succeed, got %v", err)
+	}
+
 	// COD requires street address
 	codNoAddr := req
 	codNoAddr.PaymentMethod = "cod"
+	codNoAddr.ShippingAddress = ""
 	if _, _, _, _, _, _, err := validateCreateOrderRequest(&codNoAddr, false); err == nil {
 		t.Fatal("expected COD without shippingAddress to fail")
+	}
+
+	// Invalid/short phone numbers rejected; 10-digit 3XXXXXXXXX accepted
+	for _, badPhone := range []string{"12345", "0300", "abc"} {
+		badPhoneReq := req
+		badPhoneReq.CustomerPhone = badPhone
+		if _, _, _, _, _, _, err := validateCreateOrderRequest(&badPhoneReq, false); err == nil {
+			t.Fatalf("expected short/invalid phone %q to fail", badPhone)
+		}
+	}
+	shortPK := req
+	shortPK.CustomerPhone = "3001234567"
+	if _, _, _, _, _, _, err := validateCreateOrderRequest(&shortPK, false); err != nil {
+		t.Fatalf("expected 10-digit 3001234567 phone to succeed, got %v", err)
 	}
 
 	// Guest cannot reference saved prescriptionId

@@ -7,17 +7,19 @@ export function buildWhatsAppLink(
   message: string,
   overrideNumber?: string,
 ): string {
-  const number = (
+  const raw = (
     overrideNumber ??
     process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ??
     ""
   ).trim();
 
-  if (!number) {
+  if (!raw) {
     throw new Error(
       "WhatsApp number is not set. Configure it in /admin/settings or .env.local.",
     );
   }
+
+  const number = normalizePakistanPhone(raw) ?? raw;
 
   if (!/^92\d{10}$/.test(number)) {
     throw new Error(
@@ -40,6 +42,9 @@ export function normalizePakistanPhone(raw: string): string | null {
   }
   if (digits.startsWith("03") && digits.length === 11) {
     return `92${digits.slice(1)}`;
+  }
+  if (digits.startsWith("3") && digits.length === 10) {
+    return `92${digits}`;
   }
   return null;
 }

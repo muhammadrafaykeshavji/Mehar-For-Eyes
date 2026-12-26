@@ -525,6 +525,9 @@ func normalizeTrackingPhone(raw string) string {
 	if strings.HasPrefix(digits, "03") && len(digits) == 11 {
 		return "92" + digits[1:]
 	}
+	if strings.HasPrefix(digits, "3") && len(digits) == 10 {
+		return "92" + digits
+	}
 	return digits
 }
 
@@ -593,11 +596,11 @@ func validateCreateOrderRequest(req *createOrderRequest, isLoggedIn bool) (name,
 	if name == "" || phone == "" {
 		return "", "", "", "", "", "", errors.New("name and phone number are required")
 	}
-	if normalizeTrackingPhone(phone) == "" {
-		return "", "", "", "", "", "", errors.New("please enter a valid phone number")
+	if len(normalizeTrackingPhone(phone)) < 10 {
+		return "", "", "", "", "", "", errors.New("please enter a valid phone number (at least 10 digits)")
 	}
-	if payment == "cod" && addr == "" {
-		return "", "", "", "", "", "", errors.New("shipping address is required for Cash on Delivery")
+	if (payment == "cod" || payment == "bank_transfer") && addr == "" {
+		return "", "", "", "", "", "", errors.New("shipping address is required for delivery orders")
 	}
 	if !isLoggedIn && strings.TrimSpace(req.PrescriptionID) != "" {
 		return "", "", "", "", "", "", errors.New("sign in to use a saved prescription from your Rx Vault")

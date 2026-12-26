@@ -12,6 +12,7 @@ import {
   type PaymentMethod,
   type Prescription,
 } from "@/lib/customer-types";
+import { resizeImageToWebP } from "@/lib/client-image";
 import { tryBuildWhatsAppLink } from "@/lib/whatsapp";
 
 type RxMode = "photo" | "manual" | "later";
@@ -54,17 +55,22 @@ const EMPTY_MANUAL_RX: ManualRxState = {
   notes: "",
 };
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_RAW_UPLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_COMPRESSED_UPLOAD_BYTES = 2 * 1024 * 1024;
 const ALLOWED_UPLOAD_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-function validateUploadFile(file: File): string | null {
+function validateRawUploadFile(file: File): string | null {
   if (!ALLOWED_UPLOAD_TYPES.has(file.type)) {
     return "Please upload a JPG, PNG, or WebP image.";
   }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return "Image must be 5MB or smaller.";
+  if (file.size > MAX_RAW_UPLOAD_BYTES) {
+    return "Image must be 20MB or smaller.";
   }
   return null;
+}
+
+function formatFileSizeKb(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export default function CustomerCheckoutPage() {
@@ -83,13 +89,19 @@ export default function CustomerCheckoutPage() {
 
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [selectedRxId, setSelectedRxId] = useState<string>("");
-  const [rxMode, setRxMode] = useState<RxMode>("photo");
+  const [rxModeDraft, setRxModeDraft] = useState<RxMode | null>(null);
   const [rxFile, setRxFile] = useState<File | null>(null);
   const [rxPreviewUrl, setRxPreviewUrl] = useState<string | null>(null);
+  const [processingRx, setProcessingRx] = useState(false);
   const [manualRx, setManualRx] = useState<ManualRxState>(EMPTY_MANUAL_RX);
 
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [processingReceipt, setProcessingReceipt] = useState(false);
+
+  const isProcessingImage = processingRx || processingReceipt;
+  const rxMode: RxMode =
+    rxModeDraft ?? (customer && selectedRxId ? "manual" : "photo");
 
   const [customerNameDraft, setCustomerNameDraft] = useState<string | null>(null);
   const [customerPhoneDraft, setCustomerPhoneDraft] = useState<string | null>(null);
@@ -97,6 +109,8 @@ export default function CustomerCheckoutPage() {
   const [shippingCityDraft, setShippingCityDraft] = useState<string | null>(null);
   const [shippingAddressDraft, setShippingAddressDraft] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
+  const requiresShippingAddress =
+    paymentMethod === "cod" || paymentMethod === "bank_transfer";
   const [notes, setNotes] = useState("");
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -173,7 +187,7 @@ export default function CustomerCheckoutPage() {
         if (cancelled) return;
         const list = Array.isArray(data.prescriptions) ? data.prescriptions : [];
         setPrescriptions(list);
-        const def = list.find((p) => p.isDefault);
+        const def = list.find((p) => p.isDefault) ?? list[0];
         setSelectedRxId(def ? def.id : "");
       })
       .catch(() => null);
@@ -194,44 +208,72 @@ export default function CustomerCheckoutPage() {
     };
   }, [receiptPreviewUrl]);
 
-  function handleSelectRxFile(e: ChangeEvent<HTMLInputElement>) {
+  async function handleSelectRxFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const msg = validateUploadFile(file);
+    const msg = validateRawUploadFile(file);
     if (msg) {
       setError(`Prescription photo: ${msg}`);
       return;
     }
     setError(null);
-    if (rxPreviewUrl) URL.revokeObjectURL(rxPreviewUrl);
-    setRxFile(file);
-    setRxPreviewUrl(URL.createObjectURL(file));
+    setProcessingRx(true);
+    try {
+      const compressed = await resizeImageToWebP(file);
+      if (compressed.size > MAX_COMPRESSED_UPLOAD_BYTES) {
+        setError(
+          "Prescription photo is still larger than 2MB after compression. Please choose a smaller or cropped image.",
+        );
+        return;
+      }
+      setRxFile(compressed);
+      setRxPreviewUrl(URL.createObjectURL(compressed));
+    } catch {
+      setError(
+        "Prescription photo: Could not process this image. Please try another JPG, PNG, or WebP photo.",
+      );
+    } finally {
+      setProcessingRx(false);
+    }
   }
 
   function clearRxFile() {
-    if (rxPreviewUrl) URL.revokeObjectURL(rxPreviewUrl);
     setRxFile(null);
     setRxPreviewUrl(null);
   }
 
-  function handleSelectReceiptFile(e: ChangeEvent<HTMLInputElement>) {
+  async function handleSelectReceiptFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const msg = validateUploadFile(file);
+    const msg = validateRawUploadFile(file);
     if (msg) {
       setError(`Payment receipt: ${msg}`);
       return;
     }
     setError(null);
-    if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl);
-    setReceiptFile(file);
-    setReceiptPreviewUrl(URL.createObjectURL(file));
+    setProcessingReceipt(true);
+    try {
+      const compressed = await resizeImageToWebP(file);
+      if (compressed.size > MAX_COMPRESSED_UPLOAD_BYTES) {
+        setError(
+          "Payment receipt is still larger than 2MB after compression. Please choose a smaller or cropped image.",
+        );
+        return;
+      }
+      setReceiptFile(compressed);
+      setReceiptPreviewUrl(URL.createObjectURL(compressed));
+    } catch {
+      setError(
+        "Payment receipt: Could not process this image. Please try another JPG, PNG, or WebP photo.",
+      );
+    } finally {
+      setProcessingReceipt(false);
+    }
   }
 
   function clearReceiptFile() {
-    if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl);
     setReceiptFile(null);
     setReceiptPreviewUrl(null);
   }
@@ -620,11 +662,11 @@ export default function CustomerCheckoutPage() {
               <div className="sm:col-span-2">
                 <label className="block font-mono text-[10px] font-bold tracking-wider text-foreground/70 uppercase">
                   Street Address{" "}
-                  {paymentMethod === "cod" ? "*" : "(Optional for pickup)"}
+                  {requiresShippingAddress ? "*" : "(Optional for pickup)"}
                 </label>
                 <input
                   type="text"
-                  required={paymentMethod === "cod"}
+                  required={requiresShippingAddress}
                   value={shippingAddress}
                   onChange={(e) => setShippingAddressDraft(e.target.value)}
                   placeholder="House / Flat, Street, Block / Area"
@@ -690,10 +732,14 @@ export default function CustomerCheckoutPage() {
                       },
                       {
                         id: "manual",
-                        title: "Enter Manually",
-                        sub: customer && prescriptions.length > 0
-                          ? "Power or saved Rx Vault"
-                          : "OD / OS & PD values",
+                        title:
+                          customer && prescriptions.length > 0
+                            ? "Saved Rx / Manual"
+                            : "Enter Manually",
+                        sub:
+                          customer && prescriptions.length > 0
+                            ? "Use Rx Vault or type power"
+                            : "OD / OS & PD values",
                       },
                       {
                         id: "later",
@@ -705,7 +751,7 @@ export default function CustomerCheckoutPage() {
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setRxMode(opt.id)}
+                      onClick={() => setRxModeDraft(opt.id)}
                       className={`rounded-xl border p-3 text-left transition ${
                         rxMode === opt.id
                           ? "border-[#2B6CB0] bg-[#D8ECFF]/65 text-[#15181E] ring-1 ring-[#2B6CB0]"
@@ -724,7 +770,16 @@ export default function CustomerCheckoutPage() {
 
                 {rxMode === "photo" ? (
                   <div className="rounded-2xl border border-dashed border-foreground/25 bg-surface/70 p-4">
-                    {rxPreviewUrl ? (
+                    {processingRx ? (
+                      <div className="flex flex-col items-center justify-center py-4 text-center">
+                        <span className="font-mono text-xs font-bold text-accent uppercase">
+                          Compressing photo…
+                        </span>
+                        <span className="mt-1 text-[11px] text-foreground/65">
+                          Optimizing to WebP for fast, reliable upload.
+                        </span>
+                      </div>
+                    ) : rxPreviewUrl ? (
                       <div className="flex flex-wrap items-center gap-4">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -735,6 +790,11 @@ export default function CustomerCheckoutPage() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-bold text-foreground">
                             {rxFile?.name}
+                            {rxFile ? (
+                              <span className="ml-1.5 font-mono text-[10px] font-normal text-foreground/60">
+                                ({formatFileSizeKb(rxFile.size)})
+                              </span>
+                            ) : null}
                           </p>
                           <p className="mt-0.5 text-[11px] text-foreground/60">
                             Stored privately for our optician &amp; lab only.
@@ -745,6 +805,7 @@ export default function CustomerCheckoutPage() {
                               <input
                                 type="file"
                                 accept="image/jpeg,image/png,image/webp"
+                                disabled={processingRx}
                                 onChange={handleSelectRxFile}
                                 className="sr-only"
                               />
@@ -765,11 +826,13 @@ export default function CustomerCheckoutPage() {
                           Choose Prescription Photo
                         </span>
                         <span className="mt-2 text-xs text-foreground/65">
-                          JPG, PNG, or WebP · Max 5MB · Private &amp; secure
+                          JPG, PNG, or WebP · Max 20MB (auto-compressed to WebP
+                          &le; 2MB)
                         </span>
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
+                          disabled={processingRx}
                           onChange={handleSelectRxFile}
                           className="sr-only"
                         />
@@ -1022,7 +1085,11 @@ export default function CustomerCheckoutPage() {
                   <p className="font-mono text-[10px] font-bold tracking-wider text-foreground/70 uppercase">
                     Upload Payment Receipt Screenshot (Optional)
                   </p>
-                  {receiptPreviewUrl ? (
+                  {processingReceipt ? (
+                    <p className="mt-2 font-mono text-[11px] font-bold text-accent uppercase">
+                      Compressing receipt…
+                    </p>
+                  ) : receiptPreviewUrl ? (
                     <div className="mt-2.5 flex flex-wrap items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -1033,6 +1100,11 @@ export default function CustomerCheckoutPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-semibold">
                           {receiptFile?.name}
+                          {receiptFile ? (
+                            <span className="ml-1.5 font-mono text-[10px] font-normal text-foreground/60">
+                              ({formatFileSizeKb(receiptFile.size)})
+                            </span>
+                          ) : null}
                         </p>
                         <div className="mt-1.5 flex gap-2">
                           <label className="cursor-pointer rounded-full border border-foreground/20 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase hover:border-accent">
@@ -1040,6 +1112,7 @@ export default function CustomerCheckoutPage() {
                             <input
                               type="file"
                               accept="image/jpeg,image/png,image/webp"
+                              disabled={processingReceipt}
                               onChange={handleSelectReceiptFile}
                               className="sr-only"
                             />
@@ -1056,10 +1129,14 @@ export default function CustomerCheckoutPage() {
                     </div>
                   ) : (
                     <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-foreground/20 bg-surface px-4 py-1.5 font-mono text-[10.5px] font-semibold uppercase transition hover:border-accent hover:text-accent">
-                      <span>Attach Receipt (JPG / PNG / WebP · Max 5MB)</span>
+                      <span>
+                        Attach Receipt (JPG / PNG / WebP · Auto-compressed &le;
+                        2MB)
+                      </span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
+                        disabled={processingReceipt}
                         onChange={handleSelectReceiptFile}
                         className="sr-only"
                       />
@@ -1085,12 +1162,14 @@ export default function CustomerCheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || isProcessingImage}
             className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-[#5AA2E6] bg-[#15181E] px-6 py-3 font-mono text-xs font-bold tracking-[0.14em] text-[#F4F2EC] uppercase shadow-lg transition hover:bg-[#5AA2E6] hover:text-[#15181E] disabled:opacity-50"
           >
-            {submitting
-              ? "Placing Order…"
-              : `Place Order · PKR ${cartSubtotal.toLocaleString()} →`}
+            {isProcessingImage
+              ? "Processing image…"
+              : submitting
+                ? "Placing Order…"
+                : `Place Order · PKR ${cartSubtotal.toLocaleString()} →`}
           </button>
 
           {supportWaHref ? (
