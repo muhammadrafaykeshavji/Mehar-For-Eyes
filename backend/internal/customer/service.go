@@ -34,19 +34,24 @@ const (
 type Config struct {
 	CookieSecure bool
 	TrustProxy   bool
+	UploadDir    string
 }
 
 type Service struct {
-	pool    *pgxpool.Pool
-	cfg     Config
-	limiter *auth.RateLimiter
+	pool         *pgxpool.Pool
+	cfg          Config
+	limiter      *auth.RateLimiter
+	orderLimiter *auth.RateLimiter
+	trackLimiter *auth.RateLimiter
 }
 
 func NewService(pool *pgxpool.Pool, cfg Config) *Service {
 	return &Service{
-		pool:    pool,
-		cfg:     cfg,
-		limiter: auth.NewRateLimiter(10, 15*time.Minute),
+		pool:         pool,
+		cfg:          cfg,
+		limiter:      auth.NewRateLimiter(10, 15*time.Minute),
+		orderLimiter: auth.NewRateLimiter(15, 15*time.Minute),
+		trackLimiter: auth.NewRateLimiter(20, 15*time.Minute),
 	}
 }
 
@@ -316,6 +321,33 @@ func (s *Service) RequireCustomer(next http.Handler) http.Handler {
 
 		ctx := context.WithValue(r.Context(), customerCtxKey, cust)
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// OptionalCustomer attaches CustomerDTO to context if a valid customer_session cookie
+// is present, otherwise proceeds cleanly as a guest request.
+func (s *Service) OptionalCustomer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.pool != nil {
+			if c, err := r.Cookie(CookieName); err == nil && c.Value != "" {
+				var cust CustomerDTO
+				err = s.pool.QueryRow(r.Context(), `
+					SELECT c.id, c.email, c.full_name, c.phone, c.address_line, c.city, c.notes, c.created_at
+					FROM customer_sessions cs
+					JOIN customers c ON c.id = cs.customer_id
+					WHERE cs.token_hash = $1 AND cs.expires_at > now()
+				`, hashToken(c.Value)).Scan(
+					&cust.ID, &cust.Email, &cust.FullName, &cust.Phone,
+					&cust.AddressLine, &cust.City, &cust.Notes, &cust.CreatedAt,
+				)
+				if err == nil {
+					ctx := context.WithValue(r.Context(), customerCtxKey, cust)
+					next.ServeHTTP(w, r.WithContext(ctx))
+					return
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

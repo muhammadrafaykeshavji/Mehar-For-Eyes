@@ -32,7 +32,7 @@ type SettingsTab = "theme" | "widgets" | "contact" | "home" | "pages";
 const tabs: { id: SettingsTab; label: string; badge: string }[] = [
   { id: "theme", label: "1. Theme & Layout", badge: "Design" },
   { id: "widgets", label: "2. Hero Photo & Widgets", badge: "Optical" },
-  { id: "contact", label: "3. Shop & WhatsApp", badge: "Contact" },
+  { id: "contact", label: "3. Shop, WhatsApp & Payment", badge: "Checkout" },
   { id: "home", label: "4. Home Page Copy", badge: "Text" },
   { id: "pages", label: "5. Collection & About", badge: "Pages" },
 ];
@@ -1309,6 +1309,110 @@ function AdminSettingsContent() {
                     className={inputClass}
                   />
                 </label>
+
+                <div className="space-y-4 border-t border-foreground/10 pt-5">
+                  <div>
+                    <h3 className="font-display text-base text-foreground">
+                      Payment &amp; Checkout Settings
+                    </h3>
+                    <p className="mt-0.5 text-xs text-foreground/60">
+                      Displayed to customers when they select Bank Transfer /
+                      Easypaisa / JazzCash during on-site checkout. Leave blank
+                      if you only accept Cash on Delivery.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <label className={labelClass}>
+                      Bank Name
+                      <input
+                        type="text"
+                        placeholder="e.g. Meezan Bank"
+                        value={form.bankName}
+                        onChange={(e) =>
+                          updateField("bankName", e.target.value)
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Bank Account Title
+                      <input
+                        type="text"
+                        placeholder="e.g. Mehar for Eyes"
+                        value={form.bankAccountTitle}
+                        onChange={(e) =>
+                          updateField("bankAccountTitle", e.target.value)
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Account Number / IBAN
+                      <input
+                        type="text"
+                        placeholder="PK00MEZN..."
+                        value={form.bankAccountNumber}
+                        onChange={(e) =>
+                          updateField("bankAccountNumber", e.target.value)
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <label className={labelClass}>
+                      Mobile Wallet Provider
+                      <input
+                        type="text"
+                        placeholder="e.g. Easypaisa / JazzCash"
+                        value={form.walletProvider}
+                        onChange={(e) =>
+                          updateField("walletProvider", e.target.value)
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Wallet Account Title
+                      <input
+                        type="text"
+                        placeholder="e.g. Muhammad Rafay"
+                        value={form.walletAccountTitle}
+                        onChange={(e) =>
+                          updateField("walletAccountTitle", e.target.value)
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Wallet Mobile Number
+                      <input
+                        type="text"
+                        placeholder="0300-1234567"
+                        value={form.walletNumber}
+                        onChange={(e) =>
+                          updateField("walletNumber", e.target.value)
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+
+                  <label className={labelClass}>
+                    Prescription Advance Policy Note (optional)
+                    <textarea
+                      rows={2}
+                      placeholder="e.g. Custom prescription lenses require a 50% advance payment via Bank Transfer, Easypaisa, or JazzCash before lab edging."
+                      value={form.rxAdvanceNote}
+                      onChange={(e) =>
+                        updateField("rxAdvanceNote", e.target.value)
+                      }
+                      className={inputClass}
+                    />
+                  </label>
+                </div>
               </div>
             ) : null}
 

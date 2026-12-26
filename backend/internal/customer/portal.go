@@ -6,7 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -18,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"mehar/backend/internal/images"
 	"mehar/backend/internal/settings"
 )
 
@@ -405,8 +410,16 @@ var validOrderStatuses = map[string]bool{
 
 var validPaymentMethods = map[string]bool{
 	"cod":              true,
+	"bank_transfer":    true,
 	"pay_at_shop":      true,
 	"whatsapp_confirm": true,
+}
+
+var validPaymentStatuses = map[string]bool{
+	"cod":              true,
+	"pending":          true,
+	"receipt_uploaded": true,
+	"verified":         true,
 }
 
 type OrderItemDTO struct {
@@ -429,6 +442,7 @@ type OrderDTO struct {
 	CustomerID           *uuid.UUID      `json:"customerId,omitempty"`
 	Status               string          `json:"status"`
 	PaymentMethod        string          `json:"paymentMethod"`
+	PaymentStatus        string          `json:"paymentStatus"`
 	CustomerName         string          `json:"customerName"`
 	CustomerPhone        string          `json:"customerPhone"`
 	CustomerEmail        string          `json:"customerEmail"`
@@ -436,6 +450,10 @@ type OrderDTO struct {
 	ShippingCity         string          `json:"shippingCity"`
 	PrescriptionID       *uuid.UUID      `json:"prescriptionId,omitempty"`
 	PrescriptionSnapshot json.RawMessage `json:"prescriptionSnapshot"`
+	RxImageURL           string          `json:"rxImageUrl,omitempty"`
+	PaymentReceiptURL    string          `json:"paymentReceiptUrl,omitempty"`
+	HasRxImage           bool            `json:"hasRxImage"`
+	HasPaymentReceipt    bool            `json:"hasPaymentReceipt"`
 	Notes                string          `json:"notes"`
 	AdminNotes           string          `json:"adminNotes"`
 	SubtotalPKR          int             `json:"subtotalPkr"`
@@ -443,6 +461,178 @@ type OrderDTO struct {
 	Items                []OrderItemDTO  `json:"items"`
 	CreatedAt            time.Time       `json:"createdAt"`
 	UpdatedAt            time.Time       `json:"updatedAt"`
+}
+
+type TrackedOrderDTO struct {
+	OrderNumber       string         `json:"orderNumber"`
+	Status            string         `json:"status"`
+	PaymentMethod     string         `json:"paymentMethod"`
+	PaymentStatus     string         `json:"paymentStatus"`
+	CustomerName      string         `json:"customerName"`
+	ShippingCity      string         `json:"shippingCity"`
+	HasRxImage        bool           `json:"hasRxImage"`
+	HasPaymentReceipt bool           `json:"hasPaymentReceipt"`
+	HasPrescription   bool           `json:"hasPrescription"`
+	AdminNotes        string         `json:"adminNotes"`
+	SubtotalPKR       int            `json:"subtotalPkr"`
+	TotalPKR          int            `json:"totalPkr"`
+	Items             []OrderItemDTO `json:"items"`
+	CreatedAt         time.Time      `json:"createdAt"`
+	UpdatedAt         time.Time      `json:"updatedAt"`
+}
+
+type manualPrescriptionInput struct {
+	Label  string `json:"label"`
+	OdSph  string `json:"odSph"`
+	OdCyl  string `json:"odCyl"`
+	OdAxis string `json:"odAxis"`
+	OdAdd  string `json:"odAdd"`
+	OsSph  string `json:"osSph"`
+	OsCyl  string `json:"osCyl"`
+	OsAxis string `json:"osAxis"`
+	OsAdd  string `json:"osAdd"`
+	PD     string `json:"pd"`
+	Notes  string `json:"notes"`
+}
+
+type createOrderRequest struct {
+	CustomerName       string                   `json:"customerName"`
+	CustomerPhone      string                   `json:"customerPhone"`
+	CustomerEmail      string                   `json:"customerEmail"`
+	ShippingAddress    string                   `json:"shippingAddress"`
+	ShippingCity       string                   `json:"shippingCity"`
+	PaymentMethod      string                   `json:"paymentMethod"`
+	PrescriptionID     string                   `json:"prescriptionId"`
+	ManualPrescription *manualPrescriptionInput `json:"manualPrescription"`
+	Notes              string                   `json:"notes"`
+	Items              []struct {
+		ProductID   string `json:"productId"`
+		LensPackage string `json:"lensPackage"`
+		Quantity    int    `json:"quantity"`
+	} `json:"items"`
+}
+
+var nonDigitPhoneRe = regexp.MustCompile(`\D+`)
+
+func normalizeTrackingPhone(raw string) string {
+	digits := nonDigitPhoneRe.ReplaceAllString(strings.TrimSpace(raw), "")
+	if digits == "" {
+		return ""
+	}
+	if strings.HasPrefix(digits, "0092") && len(digits) == 14 {
+		return digits[2:]
+	}
+	if strings.HasPrefix(digits, "03") && len(digits) == 11 {
+		return "92" + digits[1:]
+	}
+	return digits
+}
+
+func validateManualPrescription(in *manualPrescriptionInput) ([]byte, bool, error) {
+	if in == nil {
+		return []byte(`{}`), false, nil
+	}
+	rx := manualPrescriptionInput{
+		Label:  strings.TrimSpace(in.Label),
+		OdSph:  strings.TrimSpace(in.OdSph),
+		OdCyl:  strings.TrimSpace(in.OdCyl),
+		OdAxis: strings.TrimSpace(in.OdAxis),
+		OdAdd:  strings.TrimSpace(in.OdAdd),
+		OsSph:  strings.TrimSpace(in.OsSph),
+		OsCyl:  strings.TrimSpace(in.OsCyl),
+		OsAxis: strings.TrimSpace(in.OsAxis),
+		OsAdd:  strings.TrimSpace(in.OsAdd),
+		PD:     strings.TrimSpace(in.PD),
+		Notes:  strings.TrimSpace(in.Notes),
+	}
+	hasAny := rx.OdSph != "" || rx.OdCyl != "" || rx.OdAxis != "" || rx.OdAdd != "" ||
+		rx.OsSph != "" || rx.OsCyl != "" || rx.OsAxis != "" || rx.OsAdd != "" ||
+		rx.PD != "" || rx.Notes != ""
+	if !hasAny {
+		return []byte(`{}`), false, nil
+	}
+	for _, val := range []string{rx.OdSph, rx.OdCyl, rx.OdAxis, rx.OdAdd, rx.OsSph, rx.OsCyl, rx.OsAxis, rx.OsAdd, rx.PD} {
+		if len(val) > 20 {
+			return nil, false, errors.New("prescription values must be 20 characters or fewer")
+		}
+	}
+	if len(rx.Label) > 80 {
+		return nil, false, errors.New("prescription label must be 80 characters or fewer")
+	}
+	if len(rx.Notes) > 600 {
+		return nil, false, errors.New("prescription notes must be 600 characters or fewer")
+	}
+	if rx.Label == "" {
+		rx.Label = "Manual Prescription"
+	}
+	data, err := json.Marshal(rx)
+	if err != nil {
+		return nil, false, err
+	}
+	return data, true, nil
+}
+
+func validateCreateOrderRequest(req *createOrderRequest, isLoggedIn bool) (name, phone, email, addr, city, payment string, err error) {
+	if len(req.Items) == 0 || len(req.Items) > 20 {
+		return "", "", "", "", "", "", errors.New("order must contain between 1 and 20 items")
+	}
+	name = strings.TrimSpace(req.CustomerName)
+	phone = strings.TrimSpace(req.CustomerPhone)
+	addr = strings.TrimSpace(req.ShippingAddress)
+	city = strings.TrimSpace(req.ShippingCity)
+	if city == "" {
+		city = "Karachi"
+	}
+	payment = strings.TrimSpace(req.PaymentMethod)
+	if payment == "" {
+		payment = "cod"
+	}
+	if !validPaymentMethods[payment] {
+		return "", "", "", "", "", "", errors.New("invalid payment method")
+	}
+	if name == "" || phone == "" {
+		return "", "", "", "", "", "", errors.New("name and phone number are required")
+	}
+	if normalizeTrackingPhone(phone) == "" {
+		return "", "", "", "", "", "", errors.New("please enter a valid phone number")
+	}
+	if payment == "cod" && addr == "" {
+		return "", "", "", "", "", "", errors.New("shipping address is required for Cash on Delivery")
+	}
+	if !isLoggedIn && strings.TrimSpace(req.PrescriptionID) != "" {
+		return "", "", "", "", "", "", errors.New("sign in to use a saved prescription from your Rx Vault")
+	}
+	emailRaw := strings.TrimSpace(req.CustomerEmail)
+	if emailRaw != "" {
+		norm, ok := normalizeEmail(emailRaw)
+		if !ok {
+			return "", "", "", "", "", "", errors.New("please enter a valid email address or leave it blank")
+		}
+		email = norm
+	}
+	if len(name) > 120 || len(phone) > 40 || len(addr) > 400 || len(city) > 80 || len(req.Notes) > 1000 {
+		return "", "", "", "", "", "", errors.New("one or more fields exceed maximum length")
+	}
+	return name, phone, email, addr, city, payment, nil
+}
+
+func orderFileURLs(orderID uuid.UUID, fileScope string, hasRx, hasReceipt bool) (rxURL, receiptURL string) {
+	if fileScope == "admin" {
+		if hasRx {
+			rxURL = fmt.Sprintf("/api/admin/orders/%s/files/rx", orderID.String())
+		}
+		if hasReceipt {
+			receiptURL = fmt.Sprintf("/api/admin/orders/%s/files/receipt", orderID.String())
+		}
+	} else if fileScope == "customer" {
+		if hasRx {
+			rxURL = fmt.Sprintf("/api/customer/orders/%s/files/rx", orderID.String())
+		}
+		if hasReceipt {
+			receiptURL = fmt.Sprintf("/api/customer/orders/%s/files/receipt", orderID.String())
+		}
+	}
+	return rxURL, receiptURL
 }
 
 func generateOrderNumber(now time.Time) string {
@@ -457,12 +647,12 @@ func generateOrderNumber(now time.Time) string {
 	return fmt.Sprintf("MFE-%s-%s", now.UTC().Format("20060102"), string(code))
 }
 
-func (s *Service) fetchOrders(ctx context.Context, whereSQL string, args ...any) ([]OrderDTO, error) {
+func (s *Service) fetchOrders(ctx context.Context, fileScope string, whereSQL string, args ...any) ([]OrderDTO, error) {
 	query := fmt.Sprintf(`
-		SELECT id, order_number, customer_id, status, payment_method,
+		SELECT id, order_number, customer_id, status, payment_method, payment_status,
 		       customer_name, customer_phone, customer_email,
 		       shipping_address, shipping_city,
-		       prescription_id, prescription_snapshot,
+		       prescription_id, prescription_snapshot, rx_image_path, payment_receipt_url,
 		       notes, admin_notes, subtotal_pkr, total_pkr, created_at, updated_at
 		FROM orders
 		%s
@@ -483,11 +673,12 @@ func (s *Service) fetchOrders(ctx context.Context, whereSQL string, args ...any)
 	for rows.Next() {
 		var o OrderDTO
 		var snap []byte
+		var rxPath, receiptPath string
 		if err := rows.Scan(
-			&o.ID, &o.OrderNumber, &o.CustomerID, &o.Status, &o.PaymentMethod,
+			&o.ID, &o.OrderNumber, &o.CustomerID, &o.Status, &o.PaymentMethod, &o.PaymentStatus,
 			&o.CustomerName, &o.CustomerPhone, &o.CustomerEmail,
 			&o.ShippingAddress, &o.ShippingCity,
-			&o.PrescriptionID, &snap,
+			&o.PrescriptionID, &snap, &rxPath, &receiptPath,
 			&o.Notes, &o.AdminNotes, &o.SubtotalPKR, &o.TotalPKR, &o.CreatedAt, &o.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -497,6 +688,9 @@ func (s *Service) fetchOrders(ctx context.Context, whereSQL string, args ...any)
 		} else {
 			o.PrescriptionSnapshot = json.RawMessage(snap)
 		}
+		o.HasRxImage = rxPath != ""
+		o.HasPaymentReceipt = receiptPath != ""
+		o.RxImageURL, o.PaymentReceiptURL = orderFileURLs(o.ID, fileScope, o.HasRxImage, o.HasPaymentReceipt)
 		o.Items = make([]OrderItemDTO, 0)
 		idxByID[o.ID] = len(orders)
 		orderIDs = append(orderIDs, o.ID)
@@ -543,7 +737,7 @@ func (s *Service) ListOrders(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	orders, err := s.fetchOrders(r.Context(), `WHERE customer_id = $1`, cust.ID)
+	orders, err := s.fetchOrders(r.Context(), "customer", `WHERE customer_id = $1`, cust.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load orders")
 		return
@@ -619,74 +813,166 @@ func isPastKarachiDate(dateStr string, now time.Time) bool {
 	return dateStr < todayPKT
 }
 
-func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
-	cust, ok := customerFromContext(r.Context())
-	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+func processUploadedOrderImage(fh *multipart.FileHeader, label string) ([]byte, error) {
+	if fh.Size > images.MaxFileSize {
+		return nil, fmt.Errorf("%s exceeds 5MB limit", label)
+	}
+	f, err := fh.Open()
+	if err != nil {
+		return nil, fmt.Errorf("could not read %s", label)
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, images.MaxFileSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("could not read %s", label)
+	}
+	if int64(len(raw)) > images.MaxFileSize {
+		return nil, fmt.Errorf("%s exceeds 5MB limit", label)
+	}
+	processed, err := images.Process(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %s", label, err.Error())
+	}
+	return processed.Full, nil
+}
+
+func (s *Service) privateOrderDir(orderID uuid.UUID) string {
+	return filepath.Join(filepath.Clean(s.cfg.UploadDir), "_private", "orders", orderID.String())
+}
+
+func (s *Service) savePrivateOrderImage(orderID uuid.UUID, prefix string, data []byte) (string, error) {
+	if s.cfg.UploadDir == "" {
+		return "", errors.New("file uploads are not configured")
+	}
+	dir := s.privateOrderDir(orderID)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	filename := fmt.Sprintf("%s_%s.webp", prefix, uuid.New().String())
+	fullPath := filepath.Join(dir, filename)
+	if err := os.WriteFile(fullPath, data, 0o600); err != nil {
+		return "", err
+	}
+	return filename, nil
+}
+
+func (s *Service) servePrivateOrderFile(w http.ResponseWriter, r *http.Request, orderID uuid.UUID, kind, filename string) {
+	if s.cfg.UploadDir == "" || filename == "" {
+		writeError(w, http.StatusNotFound, "file not found")
 		return
 	}
-	portal, ordering, _ := s.featureFlags(r.Context())
-	if !portal || !ordering {
+	if kind != "rx" && kind != "receipt" {
+		writeError(w, http.StatusBadRequest, "invalid file kind")
+		return
+	}
+	baseName := filepath.Base(filename)
+	if baseName == "." || baseName == ".." || baseName != filename {
+		writeError(w, http.StatusNotFound, "file not found")
+		return
+	}
+	dir := s.privateOrderDir(orderID)
+	fullPath := filepath.Join(dir, baseName)
+	if !strings.HasPrefix(filepath.Clean(fullPath), filepath.Clean(dir)+string(os.PathSeparator)) {
+		writeError(w, http.StatusNotFound, "file not found")
+		return
+	}
+	if _, err := os.Stat(fullPath); err != nil {
+		writeError(w, http.StatusNotFound, "file not found")
+		return
+	}
+	w.Header().Set("Content-Type", "image/webp")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeFile(w, r, fullPath)
+}
+
+func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
+	_, ordering, _ := s.featureFlags(r.Context())
+	if !ordering {
 		writeError(w, http.StatusForbidden, "online ordering is currently disabled — please order via WhatsApp")
 		return
 	}
-
-	r.Body = http.MaxBytesReader(w, r.Body, 32768)
-	var req struct {
-		CustomerName    string `json:"customerName"`
-		CustomerPhone   string `json:"customerPhone"`
-		ShippingAddress string `json:"shippingAddress"`
-		ShippingCity    string `json:"shippingCity"`
-		PaymentMethod   string `json:"paymentMethod"`
-		PrescriptionID  string `json:"prescriptionId"`
-		Notes           string `json:"notes"`
-		Items           []struct {
-			ProductID   string `json:"productId"`
-			LensPackage string `json:"lensPackage"`
-			Quantity    int    `json:"quantity"`
-		} `json:"items"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !s.orderLimiter.Allow(s.clientIP(r)) {
+		w.Header().Set("Retry-After", "900")
+		writeError(w, http.StatusTooManyRequests, "too many orders placed recently, please try again shortly")
 		return
 	}
 
-	if len(req.Items) == 0 || len(req.Items) > 20 {
-		writeError(w, http.StatusBadRequest, "order must contain between 1 and 20 items")
-		return
+	cust, isLoggedIn := customerFromContext(r.Context())
+
+	var req createOrderRequest
+	var rxImageBytes []byte
+	var receiptImageBytes []byte
+
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
+		if err := r.ParseMultipartForm(12 << 20); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				writeError(w, http.StatusRequestEntityTooLarge, "upload payload exceeds 12MB maximum")
+				return
+			}
+			writeError(w, http.StatusBadRequest, "invalid multipart form")
+			return
+		}
+		defer func() {
+			if r.MultipartForm != nil {
+				_ = r.MultipartForm.RemoveAll()
+			}
+		}()
+
+		payloadStr := strings.TrimSpace(r.FormValue("payload"))
+		if payloadStr == "" {
+			writeError(w, http.StatusBadRequest, "missing order payload")
+			return
+		}
+		if err := json.Unmarshal([]byte(payloadStr), &req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid order payload")
+			return
+		}
+		if fhs := r.MultipartForm.File["rxImage"]; len(fhs) > 0 {
+			data, err := processUploadedOrderImage(fhs[0], "prescription photo")
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			rxImageBytes = data
+		}
+		if fhs := r.MultipartForm.File["paymentReceipt"]; len(fhs) > 0 {
+			data, err := processUploadedOrderImage(fhs[0], "payment receipt")
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			receiptImageBytes = data
+		}
+	} else {
+		r.Body = http.MaxBytesReader(w, r.Body, 32768)
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
 	}
 
-	name := strings.TrimSpace(req.CustomerName)
-	phone := strings.TrimSpace(req.CustomerPhone)
-	addr := strings.TrimSpace(req.ShippingAddress)
-	city := strings.TrimSpace(req.ShippingCity)
-	if city == "" {
-		city = "Karachi"
-	}
-	payment := strings.TrimSpace(req.PaymentMethod)
-	if payment == "" {
-		payment = "cod"
-	}
-	if !validPaymentMethods[payment] {
-		writeError(w, http.StatusBadRequest, "invalid payment method")
+	name, phone, email, addr, city, payment, err := validateCreateOrderRequest(&req, isLoggedIn)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if name == "" || phone == "" {
-		writeError(w, http.StatusBadRequest, "name and phone number are required")
-		return
+	if isLoggedIn && email == "" {
+		email = cust.Email
 	}
-	if payment == "cod" && addr == "" {
-		writeError(w, http.StatusBadRequest, "shipping address is required for Cash on Delivery")
-		return
-	}
-	if len(name) > 120 || len(phone) > 40 || len(addr) > 400 || len(city) > 80 || len(req.Notes) > 1000 {
-		writeError(w, http.StatusBadRequest, "one or more fields exceed maximum length")
-		return
+
+	var customerID *uuid.UUID
+	if isLoggedIn {
+		cid := cust.ID
+		customerID = &cid
 	}
 
 	var rxUUID *uuid.UUID
 	rxSnapshot := []byte(`{}`)
-	if strings.TrimSpace(req.PrescriptionID) != "" {
+	if isLoggedIn && strings.TrimSpace(req.PrescriptionID) != "" {
 		parsedRx, err := uuid.Parse(strings.TrimSpace(req.PrescriptionID))
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid prescription id")
@@ -713,6 +999,20 @@ func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		}
 		rxUUID = &rx.ID
 		rxSnapshot, _ = json.Marshal(rx)
+	} else if req.ManualPrescription != nil {
+		snapBytes, _, err := validateManualPrescription(req.ManualPrescription)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		rxSnapshot = snapBytes
+	}
+
+	paymentStatus := "pending"
+	if payment == "cod" {
+		paymentStatus = "cod"
+	} else if len(receiptImageBytes) > 0 {
+		paymentStatus = "receipt_uploaded"
 	}
 
 	lensCatalog, err := s.loadLensCatalog(r.Context())
@@ -864,19 +1164,19 @@ func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		}
 		err = tx.QueryRow(r.Context(), `
 			INSERT INTO orders (
-				order_number, customer_id, status, payment_method,
+				order_number, customer_id, status, payment_method, payment_status,
 				customer_name, customer_phone, customer_email,
 				shipping_address, shipping_city,
 				prescription_id, prescription_snapshot, notes,
 				subtotal_pkr, total_pkr
-			) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
-			RETURNING id, order_number, customer_id, status, payment_method,
+			) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+			RETURNING id, order_number, customer_id, status, payment_method, payment_status,
 			          customer_name, customer_phone, customer_email,
 			          shipping_address, shipping_city,
 			          prescription_id, prescription_snapshot, notes, admin_notes,
 			          subtotal_pkr, total_pkr, created_at, updated_at
-		`, orderNumber, cust.ID, payment, name, phone, cust.Email, addr, city, rxUUID, rxSnapshot, strings.TrimSpace(req.Notes), subtotal).Scan(
-			&order.ID, &order.OrderNumber, &order.CustomerID, &order.Status, &order.PaymentMethod,
+		`, orderNumber, customerID, payment, paymentStatus, name, phone, email, addr, city, rxUUID, rxSnapshot, strings.TrimSpace(req.Notes), subtotal).Scan(
+			&order.ID, &order.OrderNumber, &order.CustomerID, &order.Status, &order.PaymentMethod, &order.PaymentStatus,
 			&order.CustomerName, &order.CustomerPhone, &order.CustomerEmail,
 			&order.ShippingAddress, &order.ShippingCity,
 			&order.PrescriptionID, &snap, &order.Notes, &order.AdminNotes,
@@ -918,12 +1218,206 @@ func (s *Service) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		order.Items = append(order.Items, it)
 	}
 
+	if len(rxImageBytes) > 0 || len(receiptImageBytes) > 0 {
+		var savedFiles []string
+		cleanupSaved := func() {
+			dir := s.privateOrderDir(order.ID)
+			for _, f := range savedFiles {
+				_ = os.Remove(filepath.Join(dir, f))
+			}
+			_ = os.Remove(dir)
+		}
+		var rxFile, receiptFile string
+		if len(rxImageBytes) > 0 {
+			f, err := s.savePrivateOrderImage(order.ID, "rx", rxImageBytes)
+			if err != nil {
+				cleanupSaved()
+				writeError(w, http.StatusInternalServerError, "could not save prescription image")
+				return
+			}
+			rxFile = f
+			savedFiles = append(savedFiles, f)
+		}
+		if len(receiptImageBytes) > 0 {
+			f, err := s.savePrivateOrderImage(order.ID, "receipt", receiptImageBytes)
+			if err != nil {
+				cleanupSaved()
+				writeError(w, http.StatusInternalServerError, "could not save payment receipt")
+				return
+			}
+			receiptFile = f
+			savedFiles = append(savedFiles, f)
+		}
+		if _, err := tx.Exec(r.Context(), `
+			UPDATE orders SET rx_image_path = $2, payment_receipt_url = $3 WHERE id = $1
+		`, order.ID, rxFile, receiptFile); err != nil {
+			cleanupSaved()
+			writeError(w, http.StatusInternalServerError, "could not attach uploaded files")
+			return
+		}
+		order.HasRxImage = rxFile != ""
+		order.HasPaymentReceipt = receiptFile != ""
+		if isLoggedIn {
+			order.RxImageURL, order.PaymentReceiptURL = orderFileURLs(order.ID, "customer", order.HasRxImage, order.HasPaymentReceipt)
+		}
+	}
+
 	if err := tx.Commit(r.Context()); err != nil {
+		if len(rxImageBytes) > 0 || len(receiptImageBytes) > 0 {
+			_ = os.RemoveAll(s.privateOrderDir(order.ID))
+		}
 		writeError(w, http.StatusInternalServerError, "could not place order")
 		return
 	}
 
 	writeJSON(w, http.StatusCreated, map[string]any{"order": order})
+}
+
+func (s *Service) TrackOrder(w http.ResponseWriter, r *http.Request) {
+	if !s.trackLimiter.Allow(s.clientIP(r)) {
+		w.Header().Set("Retry-After", "900")
+		writeError(w, http.StatusTooManyRequests, "too many tracking attempts, please try again shortly")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req struct {
+		OrderNumber string `json:"orderNumber"`
+		Phone       string `json:"phone"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	orderNumber := strings.ToUpper(strings.TrimSpace(req.OrderNumber))
+	phoneNorm := normalizeTrackingPhone(req.Phone)
+	if orderNumber == "" || phoneNorm == "" {
+		writeError(w, http.StatusBadRequest, "order number and phone number are required")
+		return
+	}
+	if s.pool == nil {
+		writeError(w, http.StatusNotFound, "Order not found. Please check your Order Number and Phone Number.")
+		return
+	}
+
+	var orderID uuid.UUID
+	var storedPhone, rxPath, receiptPath string
+	var snap []byte
+	var dto TrackedOrderDTO
+	err := s.pool.QueryRow(r.Context(), `
+		SELECT id, order_number, status, payment_method, payment_status,
+		       customer_name, customer_phone, shipping_city,
+		       prescription_snapshot, rx_image_path, payment_receipt_url,
+		       admin_notes, subtotal_pkr, total_pkr, created_at, updated_at
+		FROM orders
+		WHERE UPPER(order_number) = $1
+		LIMIT 1
+	`, orderNumber).Scan(
+		&orderID, &dto.OrderNumber, &dto.Status, &dto.PaymentMethod, &dto.PaymentStatus,
+		&dto.CustomerName, &storedPhone, &dto.ShippingCity,
+		&snap, &rxPath, &receiptPath,
+		&dto.AdminNotes, &dto.SubtotalPKR, &dto.TotalPKR, &dto.CreatedAt, &dto.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "Order not found. Please check your Order Number and Phone Number.")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not look up order")
+		return
+	}
+	if normalizeTrackingPhone(storedPhone) != phoneNorm {
+		writeError(w, http.StatusNotFound, "Order not found. Please check your Order Number and Phone Number.")
+		return
+	}
+
+	dto.HasRxImage = rxPath != ""
+	dto.HasPaymentReceipt = receiptPath != ""
+	trimmedSnap := strings.TrimSpace(string(snap))
+	dto.HasPrescription = trimmedSnap != "" && trimmedSnap != "{}" && trimmedSnap != "null"
+
+	itemRows, err := s.pool.Query(r.Context(), `
+		SELECT id, product_id, product_slug, product_name, product_brand, product_image,
+		       lens_package, frame_price_pkr, lens_price_pkr, unit_price_pkr, quantity
+		FROM order_items
+		WHERE order_id = $1
+		ORDER BY id ASC
+	`, orderID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load order items")
+		return
+	}
+	defer itemRows.Close()
+
+	dto.Items = make([]OrderItemDTO, 0)
+	for itemRows.Next() {
+		var it OrderItemDTO
+		if err := itemRows.Scan(
+			&it.ID, &it.ProductID, &it.ProductSlug, &it.ProductName, &it.ProductBrand, &it.ProductImage,
+			&it.LensPackage, &it.FramePricePKR, &it.LensPricePKR, &it.UnitPricePKR, &it.Quantity,
+		); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read order items")
+			return
+		}
+		dto.Items = append(dto.Items, it)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"order": dto})
+}
+
+func (s *Service) CustomerGetOrderFile(w http.ResponseWriter, r *http.Request) {
+	cust, ok := customerFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+	kind := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "kind")))
+	if kind != "rx" && kind != "receipt" {
+		writeError(w, http.StatusBadRequest, "invalid file kind")
+		return
+	}
+	col := "rx_image_path"
+	if kind == "receipt" {
+		col = "payment_receipt_url"
+	}
+	var filename string
+	err = s.pool.QueryRow(r.Context(), fmt.Sprintf(`
+		SELECT %s FROM orders WHERE id = $1 AND customer_id = $2
+	`, col), orderID, cust.ID).Scan(&filename)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "file not found")
+		return
+	}
+	s.servePrivateOrderFile(w, r, orderID, kind, filename)
+}
+
+func (s *Service) AdminGetOrderFile(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+	kind := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "kind")))
+	if kind != "rx" && kind != "receipt" {
+		writeError(w, http.StatusBadRequest, "invalid file kind")
+		return
+	}
+	col := "rx_image_path"
+	if kind == "receipt" {
+		col = "payment_receipt_url"
+	}
+	var filename string
+	err = s.pool.QueryRow(r.Context(), fmt.Sprintf(`
+		SELECT %s FROM orders WHERE id = $1
+	`, col), orderID).Scan(&filename)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "file not found")
+		return
+	}
+	s.servePrivateOrderFile(w, r, orderID, kind, filename)
 }
 
 func restoreOrderStock(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error {
@@ -1204,9 +1698,9 @@ func (s *Service) AdminListOrders(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid status filter")
 			return
 		}
-		orders, err = s.fetchOrders(r.Context(), `WHERE status = $1`, status)
+		orders, err = s.fetchOrders(r.Context(), "admin", `WHERE status = $1`, status)
 	} else {
-		orders, err = s.fetchOrders(r.Context(), ``)
+		orders, err = s.fetchOrders(r.Context(), "admin", ``)
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load orders")
@@ -1224,8 +1718,9 @@ func (s *Service) AdminUpdateOrder(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	var req struct {
-		Status     string `json:"status"`
-		AdminNotes string `json:"adminNotes"`
+		Status        string `json:"status"`
+		PaymentStatus string `json:"paymentStatus"`
+		AdminNotes    string `json:"adminNotes"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -1235,6 +1730,11 @@ func (s *Service) AdminUpdateOrder(w http.ResponseWriter, r *http.Request) {
 	status := strings.TrimSpace(req.Status)
 	if !validOrderStatuses[status] {
 		writeError(w, http.StatusBadRequest, "invalid order status")
+		return
+	}
+	paymentStatus := strings.TrimSpace(req.PaymentStatus)
+	if paymentStatus != "" && !validPaymentStatuses[paymentStatus] {
+		writeError(w, http.StatusBadRequest, "invalid payment status")
 		return
 	}
 	adminNotes := strings.TrimSpace(req.AdminNotes)
@@ -1251,9 +1751,10 @@ func (s *Service) AdminUpdateOrder(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 
 	var prevStatus string
+	var prevPayStatus string
 	err = tx.QueryRow(r.Context(), `
-		SELECT status FROM orders WHERE id = $1 FOR UPDATE
-	`, orderID).Scan(&prevStatus)
+		SELECT status, payment_status FROM orders WHERE id = $1 FOR UPDATE
+	`, orderID).Scan(&prevStatus, &prevPayStatus)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "order not found")
@@ -1263,10 +1764,15 @@ func (s *Service) AdminUpdateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	nextPayStatus := prevPayStatus
+	if paymentStatus != "" {
+		nextPayStatus = paymentStatus
+	}
+
 	if _, err := tx.Exec(r.Context(), `
-		UPDATE orders SET status = $2, admin_notes = $3, updated_at = now()
+		UPDATE orders SET status = $2, payment_status = $3, admin_notes = $4, updated_at = now()
 		WHERE id = $1
-	`, orderID, status, adminNotes); err != nil {
+	`, orderID, status, nextPayStatus, adminNotes); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update order")
 		return
 	}
@@ -1281,7 +1787,7 @@ func (s *Service) AdminUpdateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orders, err := s.fetchOrders(r.Context(), `WHERE id = $1`, orderID)
+	orders, err := s.fetchOrders(r.Context(), "admin", `WHERE id = $1`, orderID)
 	if err != nil || len(orders) == 0 {
 		writeJSON(w, http.StatusOK, map[string]string{"status": status})
 		return

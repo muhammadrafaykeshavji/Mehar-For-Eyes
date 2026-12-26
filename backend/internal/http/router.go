@@ -51,19 +51,25 @@ func NewRouter(
 		writeJSON(w, nethttp.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	// Serve uploaded images at /uploads/* (with directory listing disabled).
+	// Serve uploaded images at /uploads/* (with directory listing and _private disabled).
 	if uploadDir != "" {
 		fs := nethttp.StripPrefix("/uploads/", noDirListing(nethttp.FileServer(nethttp.Dir(uploadDir))))
 		r.Get("/uploads/*", func(w nethttp.ResponseWriter, req *nethttp.Request) {
+			trimmed := strings.TrimPrefix(req.URL.Path, "/uploads/")
+			if strings.HasPrefix(trimmed, "_private") || strings.Contains(trimmed, "/_private") {
+				nethttp.NotFound(w, req)
+				return
+			}
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			fs.ServeHTTP(w, req)
 		})
 	}
 
-	// Public site settings & AI Optical Stylist chat routes
+	// Public site settings, AI Optical Stylist chat & public order tracker routes
 	r.Get("/api/settings", settingsSvc.Get)
 	r.With(authSvc.CheckOrigin).Post("/api/chat", chatSvc.Chat)
+	r.With(authSvc.CheckOrigin).Post("/api/orders/track", custSvc.TrackOrder)
 
 	// Customer auth & portal routes
 	r.Route("/api/customer", func(r chi.Router) {
@@ -71,6 +77,12 @@ func NewRouter(
 		r.Post("/signup", custSvc.Signup)
 		r.Post("/login", custSvc.Login)
 		r.Post("/logout", custSvc.Logout)
+
+		// Guest + signed-in order creation
+		r.Group(func(r chi.Router) {
+			r.Use(custSvc.OptionalCustomer)
+			r.Post("/orders", custSvc.CreateOrder)
+		})
 
 		r.Group(func(r chi.Router) {
 			r.Use(custSvc.RequireCustomer)
@@ -88,7 +100,7 @@ func NewRouter(
 			r.Delete("/prescriptions/{id}", custSvc.DeletePrescription)
 
 			r.Get("/orders", custSvc.ListOrders)
-			r.Post("/orders", custSvc.CreateOrder)
+			r.Get("/orders/{id}/files/{kind}", custSvc.CustomerGetOrderFile)
 			r.Post("/orders/{id}/cancel", custSvc.CancelOrder)
 
 			r.Get("/appointments", custSvc.ListAppointments)
@@ -139,6 +151,7 @@ func NewRouter(
 			r.Delete("/products/{id}/images/{imageId}", imgSvc.Delete)
 
 			r.Get("/orders", custSvc.AdminListOrders)
+			r.Get("/orders/{id}/files/{kind}", custSvc.AdminGetOrderFile)
 			r.Patch("/orders/{id}", custSvc.AdminUpdateOrder)
 			r.Get("/appointments", custSvc.AdminListAppointments)
 			r.Patch("/appointments/{id}", custSvc.AdminUpdateAppointment)

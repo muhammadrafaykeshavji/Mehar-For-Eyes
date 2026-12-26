@@ -200,8 +200,8 @@ export function CartDrawer({
             </div>
             <p className="mt-1 text-[11px] text-[#CBD2DC]">
               {customer
-                ? `Signed in as ${customer.fullName} — attach a saved prescription at checkout.`
-                : "Sign in or create a quick account at checkout to track your order & save Rx."}
+                ? `Signed in as ${customer.fullName} — attach a saved Rx or upload a photo at checkout.`
+                : "Fast guest checkout with Cash on Delivery, Bank Transfer, Easypaisa & JazzCash."}
             </p>
 
             <div className="mt-4 flex flex-col gap-2">
@@ -218,9 +218,9 @@ export function CartDrawer({
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center rounded-full border border-white/20 bg-white/10 py-2.5 font-mono text-[11px] font-semibold tracking-wider text-[#F4F2EC] uppercase transition hover:bg-white/20"
+                  className="py-1.5 text-center font-mono text-[10.5px] font-medium text-[#CBD2DC] transition hover:text-[#82C3FF]"
                 >
-                  Order Whole Bag on WhatsApp ↗
+                  Need help choosing? Ask on WhatsApp ↗
                 </a>
               ) : null}
             </div>

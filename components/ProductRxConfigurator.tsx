@@ -56,8 +56,7 @@ export function ProductRxConfigurator({
 }: ProductRxConfiguratorProps) {
   const { features, addToCart } = useCustomer();
   const lowStock = isLowStock({ inStock, stockQuantity });
-  const onlineOrderingEnabled =
-    features.showCustomerPortal && features.showOnlineOrdering;
+  const onlineOrderingEnabled = features.showOnlineOrdering;
   const sourceOptions =
     lensOptions && lensOptions.length > 0 ? lensOptions : defaultLensOptions;
 
@@ -126,11 +125,10 @@ export function ProductRxConfigurator({
           <button
             type="button"
             onClick={() => setSelectedId("frame_only")}
-            className={`rounded-xl border px-3 py-2.5 text-left transition ${
-              !isRxMode
-                ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
-                : "border-foreground/15 bg-background/60 hover:bg-background"
-            }`}
+            className={`rounded-xl border px-3 py-2.5 text-left transition ${!isRxMode
+              ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
+              : "border-foreground/15 bg-background/60 hover:bg-background"
+              }`}
           >
             <span className="block font-display text-xs sm:text-sm font-bold text-foreground">
               Frame Only
@@ -147,11 +145,10 @@ export function ProductRxConfigurator({
                 prev === "frame_only" ? lensPackages[0].id : prev,
               )
             }
-            className={`rounded-xl border px-3 py-2.5 text-left transition ${
-              isRxMode
-                ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
-                : "border-foreground/15 bg-background/60 hover:bg-background"
-            }`}
+            className={`rounded-xl border px-3 py-2.5 text-left transition ${isRxMode
+              ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
+              : "border-foreground/15 bg-background/60 hover:bg-background"
+              }`}
           >
             <span className="block font-display text-xs sm:text-sm font-bold text-foreground">
               + Add Rx Lenses
@@ -177,18 +174,16 @@ export function ProductRxConfigurator({
                 key={pkg.id}
                 type="button"
                 onClick={() => setSelectedId(pkg.id)}
-                className={`flex w-full items-start justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all ${
-                  active
-                    ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
-                    : "border-foreground/12 bg-background/60 hover:bg-background"
-                }`}
+                className={`flex w-full items-start justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all ${active
+                  ? "border-[#2B6CB0] bg-background shadow-sm ring-1 ring-[#2B6CB0]"
+                  : "border-foreground/12 bg-background/60 hover:bg-background"
+                  }`}
               >
                 <div className="flex min-w-0 items-start gap-2.5">
                   <span
                     aria-hidden="true"
-                    className={`mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                      active ? "border-[#2B6CB0]" : "border-foreground/30"
-                    }`}
+                    className={`mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${active ? "border-[#2B6CB0]" : "border-foreground/30"
+                      }`}
                   >
                     {active ? (
                       <span className="h-2 w-2 rounded-full bg-[#2B6CB0]" />
@@ -258,7 +253,7 @@ export function ProductRxConfigurator({
           </p>
         </div>
 
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
           {onlineOrderingEnabled ? (
             <button
               type="button"
@@ -275,7 +270,7 @@ export function ProductRxConfigurator({
                   lensPricePkr: activePkg.addonPrice ?? 0,
                 })
               }
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF] disabled:cursor-not-allowed disabled:border-white/20 disabled:bg-white/10 disabled:text-white/50 disabled:shadow-none"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-6 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF] disabled:cursor-not-allowed disabled:border-white/20 disabled:bg-white/10 disabled:text-white/50 disabled:shadow-none"
             >
               <span>{inStock ? "Add to Bag" : "Out of Stock"}</span>
               {inStock ? <span>+</span> : null}
@@ -283,27 +278,28 @@ export function ProductRxConfigurator({
           ) : null}
 
           {whatsappHref ? (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={
-                onlineOrderingEnabled
-                  ? "inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 sm:px-5 py-2.5 sm:py-3 font-mono text-[11px] font-bold tracking-[0.1em] text-[#F4F2EC] uppercase transition hover:bg-white/20"
-                  : "inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF]"
-              }
-            >
-              <span>
-                {onlineOrderingEnabled
-                  ? inStock
-                    ? "WhatsApp"
-                    : "Inquire"
-                  : inStock
-                    ? "Order on WhatsApp"
-                    : "Inquire on WhatsApp"}
-              </span>
-              <span>↗</span>
-            </a>
+            onlineOrderingEnabled ? (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-center font-mono text-[10px] font-medium text-[#CBD2DC] transition hover:text-[#82C3FF]"
+              >
+                Need help? Ask on WhatsApp ↗
+              </a>
+            ) : (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-[#5AA2E6] bg-[#5AA2E6] px-5 py-2.5 sm:py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#15181E] uppercase shadow-[0_8px_20px_rgba(90,162,230,0.35)] transition hover:bg-[#7EC0FF]"
+              >
+                <span>
+                  {inStock ? "Order on WhatsApp" : "Inquire on WhatsApp"}
+                </span>
+                <span>↗</span>
+              </a>
+            )
           ) : null}
         </div>
       </div>

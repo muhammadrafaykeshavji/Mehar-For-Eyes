@@ -68,6 +68,7 @@ func run(log *slog.Logger) error {
 	custSvc := customer.NewService(pool, customer.Config{
 		CookieSecure: cfg.CookieSecure,
 		TrustProxy:   cfg.TrustProxy,
+		UploadDir:    cfg.UploadDir,
 	})
 	go purgeSessions(ctx, queries, custSvc)
 

@@ -84,7 +84,17 @@ export type OrderStatus =
   | "delivered"
   | "cancelled";
 
-export type PaymentMethod = "cod" | "pay_at_shop" | "whatsapp_confirm";
+export type PaymentMethod =
+  | "cod"
+  | "bank_transfer"
+  | "pay_at_shop"
+  | "whatsapp_confirm";
+
+export type PaymentStatus =
+  | "cod"
+  | "pending"
+  | "receipt_uploaded"
+  | "verified";
 
 export type Order = {
   id: string;
@@ -92,6 +102,7 @@ export type Order = {
   customerId?: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   customerName: string;
   customerPhone: string;
   customerEmail: string;
@@ -99,7 +110,29 @@ export type Order = {
   shippingCity: string;
   prescriptionId?: string;
   prescriptionSnapshot?: Partial<Prescription>;
+  rxImageUrl?: string;
+  paymentReceiptUrl?: string;
+  hasRxImage?: boolean;
+  hasPaymentReceipt?: boolean;
   notes: string;
+  adminNotes: string;
+  subtotalPkr: number;
+  totalPkr: number;
+  items: OrderItem[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TrackedOrder = {
+  orderNumber: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  customerName: string;
+  shippingCity: string;
+  hasRxImage: boolean;
+  hasPaymentReceipt: boolean;
+  hasPrescription: boolean;
   adminNotes: string;
   subtotalPkr: number;
   totalPkr: number;
@@ -206,9 +239,32 @@ export const ORDER_STATUS_META: Record<
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  cod: "Cash on Delivery",
-  pay_at_shop: "Pay at Flagship Shop",
+  cod: "Cash on Delivery (COD)",
+  bank_transfer: "Bank Transfer / Easypaisa / JazzCash",
+  pay_at_shop: "Pay at Shop (Pickup)",
   whatsapp_confirm: "Confirm on WhatsApp",
+};
+
+export const PAYMENT_STATUS_META: Record<
+  PaymentStatus,
+  { label: string; badgeClass: string }
+> = {
+  cod: {
+    label: "COD",
+    badgeClass: "border-foreground/20 bg-background text-foreground/75",
+  },
+  pending: {
+    label: "Payment Pending",
+    badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-700",
+  },
+  receipt_uploaded: {
+    label: "Receipt Uploaded",
+    badgeClass: "border-sky-500/40 bg-sky-500/15 text-sky-700",
+  },
+  verified: {
+    label: "Payment Verified",
+    badgeClass: "border-emerald-500/40 bg-emerald-500/15 text-emerald-700",
+  },
 };
 
 export const APPOINTMENT_SERVICES: {

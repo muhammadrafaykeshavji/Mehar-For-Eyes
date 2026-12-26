@@ -44,6 +44,7 @@ export async function Footer() {
     ...(settings.showMedicinesTab
       ? [{ href: "/medicines", label: "Eye Medicines & Care" }]
       : []),
+    { href: "/track", label: "Track Order" },
     { href: "/about", label: "About & Visit Studio" },
   ];
 

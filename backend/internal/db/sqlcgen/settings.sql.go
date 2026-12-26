@@ -10,7 +10,7 @@ import (
 )
 
 const getSiteSettings = `-- name: GetSiteSettings :one
-SELECT id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes, show_customer_portal, show_online_ordering, show_appointments, show_wallpaper_switcher, show_lenses_tab, show_gallery_tab, show_medicines_tab FROM site_settings WHERE id = 1 LIMIT 1
+SELECT id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes, show_customer_portal, show_online_ordering, show_appointments, show_wallpaper_switcher, show_lenses_tab, show_gallery_tab, show_medicines_tab, bank_name, bank_account_title, bank_account_number, wallet_provider, wallet_account_title, wallet_number, rx_advance_note FROM site_settings WHERE id = 1 LIMIT 1
 `
 
 func (q *Queries) GetSiteSettings(ctx context.Context) (SiteSetting, error) {
@@ -83,6 +83,13 @@ func (q *Queries) GetSiteSettings(ctx context.Context) (SiteSetting, error) {
 		&i.ShowLensesTab,
 		&i.ShowGalleryTab,
 		&i.ShowMedicinesTab,
+		&i.BankName,
+		&i.BankAccountTitle,
+		&i.BankAccountNumber,
+		&i.WalletProvider,
+		&i.WalletAccountTitle,
+		&i.WalletNumber,
+		&i.RxAdvanceNote,
 	)
 	return i, err
 }
@@ -154,6 +161,13 @@ INSERT INTO site_settings (
     show_lenses_tab,
     show_gallery_tab,
     show_medicines_tab,
+    bank_name,
+    bank_account_title,
+    bank_account_number,
+    wallet_provider,
+    wallet_account_title,
+    wallet_number,
+    rx_advance_note,
     updated_at
 ) VALUES (
     1,
@@ -163,7 +177,8 @@ INSERT INTO site_settings (
     $31, $32, $33, $34, $35, $36, $37, $38, $39, $40,
     $41, $42, $43, $44, $45, $46, $47, $48, $49, $50,
     $51, $52, $53, $54, $55, $56, $57, $58, $59, $60,
-    $61, $62, $63, $64, NOW()
+    $61, $62, $63, $64, $65, $66, $67, $68, $69, $70,
+    $71, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     shop_name = EXCLUDED.shop_name,
@@ -230,8 +245,15 @@ ON CONFLICT (id) DO UPDATE SET
     show_lenses_tab = EXCLUDED.show_lenses_tab,
     show_gallery_tab = EXCLUDED.show_gallery_tab,
     show_medicines_tab = EXCLUDED.show_medicines_tab,
+    bank_name = EXCLUDED.bank_name,
+    bank_account_title = EXCLUDED.bank_account_title,
+    bank_account_number = EXCLUDED.bank_account_number,
+    wallet_provider = EXCLUDED.wallet_provider,
+    wallet_account_title = EXCLUDED.wallet_account_title,
+    wallet_number = EXCLUDED.wallet_number,
+    rx_advance_note = EXCLUDED.rx_advance_note,
     updated_at = NOW()
-RETURNING id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes, show_customer_portal, show_online_ordering, show_appointments, show_wallpaper_switcher, show_lenses_tab, show_gallery_tab, show_medicines_tab
+RETURNING id, shop_name, tagline, meta_description, whatsapp_number, phone_number, address_street, address_city, address_region, address_country, opening_hours, map_embed_url, map_caption, hero_title, hero_subtitle, hero_primary_cta, hero_secondary_cta, featured_heading, featured_subheading, categories_heading, categories_subheading, why_heading, why_point_1, why_point_2, why_point_3, visit_heading, collection_heading, collection_subtitle, about_heading, about_intro, story_heading, story_paragraph_1, story_paragraph_2, offer_heading, offer_items, updated_at, theme_preset, hero_layout, card_style, admin_theme, bg_color, surface_color, text_color, accent_color, hero_image_url, hero_badge, announcement_enabled, announcement_text, show_face_shape_guide, face_shape_heading, face_shape_subtitle, show_lens_guide, lens_guide_heading, lens_guide_subtitle, lens_options_json, show_virtual_try_on, hero_slides_json, show_ai_assistant, ai_business_notes, show_customer_portal, show_online_ordering, show_appointments, show_wallpaper_switcher, show_lenses_tab, show_gallery_tab, show_medicines_tab, bank_name, bank_account_title, bank_account_number, wallet_provider, wallet_account_title, wallet_number, rx_advance_note
 `
 
 type UpsertSiteSettingsParams struct {
@@ -299,6 +321,13 @@ type UpsertSiteSettingsParams struct {
 	ShowLensesTab         bool     `json:"show_lenses_tab"`
 	ShowGalleryTab        bool     `json:"show_gallery_tab"`
 	ShowMedicinesTab      bool     `json:"show_medicines_tab"`
+	BankName              string   `json:"bank_name"`
+	BankAccountTitle      string   `json:"bank_account_title"`
+	BankAccountNumber     string   `json:"bank_account_number"`
+	WalletProvider        string   `json:"wallet_provider"`
+	WalletAccountTitle    string   `json:"wallet_account_title"`
+	WalletNumber          string   `json:"wallet_number"`
+	RxAdvanceNote         string   `json:"rx_advance_note"`
 }
 
 func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (SiteSetting, error) {
@@ -367,6 +396,13 @@ func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettings
 		arg.ShowLensesTab,
 		arg.ShowGalleryTab,
 		arg.ShowMedicinesTab,
+		arg.BankName,
+		arg.BankAccountTitle,
+		arg.BankAccountNumber,
+		arg.WalletProvider,
+		arg.WalletAccountTitle,
+		arg.WalletNumber,
+		arg.RxAdvanceNote,
 	)
 	var i SiteSetting
 	err := row.Scan(
@@ -436,6 +472,13 @@ func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettings
 		&i.ShowLensesTab,
 		&i.ShowGalleryTab,
 		&i.ShowMedicinesTab,
+		&i.BankName,
+		&i.BankAccountTitle,
+		&i.BankAccountNumber,
+		&i.WalletProvider,
+		&i.WalletAccountTitle,
+		&i.WalletNumber,
+		&i.RxAdvanceNote,
 	)
 	return i, err
 }

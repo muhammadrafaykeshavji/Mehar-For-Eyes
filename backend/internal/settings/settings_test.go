@@ -89,6 +89,13 @@ func (f *fakeStore) UpsertSiteSettings(_ context.Context, arg sqlcgen.UpsertSite
 		ShowLensesTab:         arg.ShowLensesTab,
 		ShowGalleryTab:        arg.ShowGalleryTab,
 		ShowMedicinesTab:      arg.ShowMedicinesTab,
+		BankName:              arg.BankName,
+		BankAccountTitle:      arg.BankAccountTitle,
+		BankAccountNumber:     arg.BankAccountNumber,
+		WalletProvider:        arg.WalletProvider,
+		WalletAccountTitle:    arg.WalletAccountTitle,
+		WalletNumber:          arg.WalletNumber,
+		RxAdvanceNote:         arg.RxAdvanceNote,
 		UpdatedAt:             pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
 	}
 	return f.row, nil
@@ -246,6 +253,13 @@ func TestUpdateAndGetSettings(t *testing.T) {
 	in.ShowLensesTab = &lensesOff
 	in.ShowGalleryTab = &galleryOn
 	in.ShowMedicinesTab = &medicinesOn
+	in.BankName = "Meezan Bank"
+	in.BankAccountTitle = "Mehar for Eyes"
+	in.BankAccountNumber = "PK00MEZN0001234567890123"
+	in.WalletProvider = "Easypaisa"
+	in.WalletAccountTitle = "Mehar Optical"
+	in.WalletNumber = "0321-3763432"
+	in.RxAdvanceNote = "50% advance applies on custom prescription lenses."
 	body2, _ := json.Marshal(in)
 	req2 := httptest.NewRequest(http.MethodPut, "/api/admin/settings", bytes.NewReader(body2))
 	rec2 := httptest.NewRecorder()
@@ -259,6 +273,19 @@ func TestUpdateAndGetSettings(t *testing.T) {
 	}
 	if !out2.ShowVirtualTryOn || out2.ShowAiAssistant || out2.AiBusinessNotes != "Free home delivery across Lahore over Rs 5,000." || out2.ShowCustomerPortal || out2.ShowOnlineOrdering || !out2.ShowAppointments || !out2.ShowWallpaperSwitcher || out2.ShowLensesTab || !out2.ShowGalleryTab || !out2.ShowMedicinesTab {
 		t.Fatalf("expected toggles updated cleanly, got %+v", out2)
+	}
+	if out2.BankName != "Meezan Bank" || out2.WalletProvider != "Easypaisa" || out2.WalletNumber != "0321-3763432" || out2.RxAdvanceNote != "50% advance applies on custom prescription lenses." {
+		t.Fatalf("expected payment settings round-trip, got %+v", out2)
+	}
+
+	inBadPay := in
+	inBadPay.BankAccountNumber = "0123456789012345678901234567890123456789012345678901234567890123456789012345678901"
+	badPayBody, _ := json.Marshal(inBadPay)
+	badPayReq := httptest.NewRequest(http.MethodPut, "/api/admin/settings", bytes.NewReader(badPayBody))
+	badPayRec := httptest.NewRecorder()
+	svc.Update(badPayRec, badPayReq)
+	if badPayRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for overlong bank_account_number, got %d", badPayRec.Code)
 	}
 	if len(out2.HeroSlides) != 2 || out2.HeroSlides[1].ShowPins {
 		t.Fatalf("expected 2 slides with second show_pins=false, got %+v", out2.HeroSlides)

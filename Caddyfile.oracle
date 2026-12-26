@@ -29,6 +29,11 @@
 		reverse_proxy api:8080
 	}
 
+	@private_uploads path /uploads/_private*
+	handle @private_uploads {
+		respond "Not found" 404
+	}
+
 	handle_path /uploads/* {
 		root * /data/uploads
 		header Cache-Control "public, max-age=31536000, immutable"

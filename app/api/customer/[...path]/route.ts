@@ -51,6 +51,10 @@ async function handleCustomerProxy(
   if (contentType) {
     headers.set("content-type", contentType);
   }
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    headers.set("x-forwarded-for", forwardedFor);
+  }
 
   const canonicalOrigin = (
     process.env.API_ALLOW_ORIGIN ??
@@ -85,8 +89,30 @@ async function handleCustomerProxy(
       cache: "no-store",
     });
 
-    const responseText = await upstreamRes.text();
+    const upstreamType =
+      upstreamRes.headers.get("content-type") ?? "application/json";
     const setCookie = upstreamRes.headers.get("set-cookie");
+
+    if (
+      upstreamType.startsWith("image/") ||
+      upstreamType.startsWith("application/octet-stream")
+    ) {
+      const buf = await upstreamRes.arrayBuffer();
+      const binRes = new NextResponse(buf, {
+        status: upstreamRes.status,
+        headers: {
+          "content-type": upstreamType,
+          "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+      if (setCookie) {
+        binRes.headers.set("set-cookie", setCookie);
+      }
+      return binRes;
+    }
+
+    const responseText = await upstreamRes.text();
 
     // In dev only, also return the session token in JSON so IDE webview iframes work
     if (isDev && (subPath === "login" || subPath === "signup") && upstreamRes.ok) {

@@ -68,6 +68,13 @@ INSERT INTO site_settings (
     show_lenses_tab,
     show_gallery_tab,
     show_medicines_tab,
+    bank_name,
+    bank_account_title,
+    bank_account_number,
+    wallet_provider,
+    wallet_account_title,
+    wallet_number,
+    rx_advance_note,
     updated_at
 ) VALUES (
     1,
@@ -77,7 +84,8 @@ INSERT INTO site_settings (
     $31, $32, $33, $34, $35, $36, $37, $38, $39, $40,
     $41, $42, $43, $44, $45, $46, $47, $48, $49, $50,
     $51, $52, $53, $54, $55, $56, $57, $58, $59, $60,
-    $61, $62, $63, $64, NOW()
+    $61, $62, $63, $64, $65, $66, $67, $68, $69, $70,
+    $71, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     shop_name = EXCLUDED.shop_name,
@@ -144,5 +152,12 @@ ON CONFLICT (id) DO UPDATE SET
     show_lenses_tab = EXCLUDED.show_lenses_tab,
     show_gallery_tab = EXCLUDED.show_gallery_tab,
     show_medicines_tab = EXCLUDED.show_medicines_tab,
+    bank_name = EXCLUDED.bank_name,
+    bank_account_title = EXCLUDED.bank_account_title,
+    bank_account_number = EXCLUDED.bank_account_number,
+    wallet_provider = EXCLUDED.wallet_provider,
+    wallet_account_title = EXCLUDED.wallet_account_title,
+    wallet_number = EXCLUDED.wallet_number,
+    rx_advance_note = EXCLUDED.rx_advance_note,
     updated_at = NOW()
 RETURNING *;

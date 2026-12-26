@@ -136,3 +136,108 @@ func TestFeatureFlagsDefaultsAndCreateAppointmentGuard(t *testing.T) {
 		t.Fatalf("expected 403 when appointments disabled, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestNormalizeTrackingPhone(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"0300-1234567", "923001234567"},
+		{"+92 300 1234567", "923001234567"},
+		{"00923001234567", "923001234567"},
+		{"923001234567", "923001234567"},
+		{"  0321 9876543 ", "923219876543"},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := normalizeTrackingPhone(tc.in); got != tc.want {
+			t.Errorf("normalizeTrackingPhone(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestPaymentMethodsAndStatuses(t *testing.T) {
+	for _, pm := range []string{"cod", "bank_transfer", "pay_at_shop", "whatsapp_confirm"} {
+		if !validPaymentMethods[pm] {
+			t.Errorf("expected %q to be valid payment method", pm)
+		}
+	}
+	for _, ps := range []string{"cod", "pending", "receipt_uploaded", "verified"} {
+		if !validPaymentStatuses[ps] {
+			t.Errorf("expected %q to be valid payment status", ps)
+		}
+	}
+	if validPaymentStatuses["paid_fake"] {
+		t.Error("expected unknown payment status to be invalid")
+	}
+}
+
+func TestValidateCreateOrderRequestGuestRules(t *testing.T) {
+	baseItem := struct {
+		ProductID   string `json:"productId"`
+		LensPackage string `json:"lensPackage"`
+		Quantity    int    `json:"quantity"`
+	}{
+		ProductID:   uuid.New().String(),
+		LensPackage: "Frame Only (Demo Lenses)",
+		Quantity:    1,
+	}
+
+	// Valid guest bank_transfer without street address or email
+	req := createOrderRequest{
+		CustomerName:  "Ali Raza",
+		CustomerPhone: "0300-1234567",
+		PaymentMethod: "bank_transfer",
+		Items:         []struct {
+			ProductID   string `json:"productId"`
+			LensPackage string `json:"lensPackage"`
+			Quantity    int    `json:"quantity"`
+		}{baseItem},
+	}
+	if _, _, _, _, city, pm, err := validateCreateOrderRequest(&req, false); err != nil {
+		t.Fatalf("expected valid guest bank_transfer order, got %v", err)
+	} else if city != "Karachi" || pm != "bank_transfer" {
+		t.Fatalf("unexpected defaults: city=%q pm=%q", city, pm)
+	}
+
+	// COD requires street address
+	codNoAddr := req
+	codNoAddr.PaymentMethod = "cod"
+	if _, _, _, _, _, _, err := validateCreateOrderRequest(&codNoAddr, false); err == nil {
+		t.Fatal("expected COD without shippingAddress to fail")
+	}
+
+	// Guest cannot reference saved prescriptionId
+	guestRx := req
+	guestRx.PrescriptionID = uuid.New().String()
+	if _, _, _, _, _, _, err := validateCreateOrderRequest(&guestRx, false); err == nil {
+		t.Fatal("expected guest with prescriptionId to fail")
+	}
+
+	// Invalid optional email rejected
+	badEmail := req
+	badEmail.CustomerEmail = "not-an-email"
+	if _, _, _, _, _, _, err := validateCreateOrderRequest(&badEmail, false); err == nil {
+		t.Fatal("expected invalid guest email to fail")
+	}
+
+	// Manual prescription validation
+	badManual := &manualPrescriptionInput{OdSph: strings.Repeat("1", 25)}
+	if _, _, err := validateManualPrescription(badManual); err == nil {
+		t.Fatal("expected overlong manual rx field to fail")
+	}
+	okBytes, hasAny, err := validateManualPrescription(&manualPrescriptionInput{OdSph: "-1.50", PD: "63"})
+	if err != nil || !hasAny || !strings.Contains(string(okBytes), "Manual Prescription") {
+		t.Fatalf("expected valid manual rx snapshot, got bytes=%s hasAny=%v err=%v", string(okBytes), hasAny, err)
+	}
+}
+
+func TestTrackOrderRejectsEmptyFields(t *testing.T) {
+	svc := NewService(nil, Config{})
+	req := httptest.NewRequest(http.MethodPost, "/api/orders/track", strings.NewReader(`{"orderNumber":"","phone":""}`))
+	rec := httptest.NewRecorder()
+	svc.TrackOrder(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty track payload, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

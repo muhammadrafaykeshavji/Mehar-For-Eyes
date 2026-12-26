@@ -109,6 +109,13 @@ export interface SiteSettings {
   showLensesTab: boolean;
   showGalleryTab: boolean;
   showMedicinesTab: boolean;
+  bankName: string;
+  bankAccountTitle: string;
+  bankAccountNumber: string;
+  walletProvider: string;
+  walletAccountTitle: string;
+  walletNumber: string;
+  rxAdvanceNote: string;
   updatedAt?: string;
 }
 
@@ -204,6 +211,13 @@ export interface ApiSiteSettingsPayload {
   show_lenses_tab?: boolean;
   show_gallery_tab?: boolean;
   show_medicines_tab?: boolean;
+  bank_name?: string;
+  bank_account_title?: string;
+  bank_account_number?: string;
+  wallet_provider?: string;
+  wallet_account_title?: string;
+  wallet_number?: string;
+  rx_advance_note?: string;
   updated_at?: string;
 }
 
@@ -428,6 +442,13 @@ export const defaultSiteSettings: SiteSettings = {
   showLensesTab: true,
   showGalleryTab: false,
   showMedicinesTab: false,
+  bankName: "",
+  bankAccountTitle: "",
+  bankAccountNumber: "",
+  walletProvider: "",
+  walletAccountTitle: "",
+  walletNumber: "",
+  rxAdvanceNote: "",
 };
 
 export function resolveActiveThemeColors(s: SiteSettings): {
@@ -645,6 +666,13 @@ export function mapApiToSiteSettings(raw: ApiSiteSettingsPayload): SiteSettings 
     showGalleryTab: raw.show_gallery_tab ?? defaultSiteSettings.showGalleryTab,
     showMedicinesTab:
       raw.show_medicines_tab ?? defaultSiteSettings.showMedicinesTab,
+    bankName: raw.bank_name ?? "",
+    bankAccountTitle: raw.bank_account_title ?? "",
+    bankAccountNumber: raw.bank_account_number ?? "",
+    walletProvider: raw.wallet_provider ?? "",
+    walletAccountTitle: raw.wallet_account_title ?? "",
+    walletNumber: raw.wallet_number ?? "",
+    rxAdvanceNote: raw.rx_advance_note ?? "",
     updatedAt: raw.updated_at,
   };
 }
@@ -754,5 +782,12 @@ export function mapSiteSettingsToApi(s: SiteSettings): ApiSiteSettingsPayload {
     show_lenses_tab: s.showLensesTab,
     show_gallery_tab: s.showGalleryTab,
     show_medicines_tab: s.showMedicinesTab,
+    bank_name: s.bankName,
+    bank_account_title: s.bankAccountTitle,
+    bank_account_number: s.bankAccountNumber,
+    wallet_provider: s.walletProvider,
+    wallet_account_title: s.walletAccountTitle,
+    wallet_number: s.walletNumber,
+    rx_advance_note: s.rxAdvanceNote,
   };
 }

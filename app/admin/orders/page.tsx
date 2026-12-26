@@ -6,8 +6,10 @@ import { ProductImage } from "@/components/ProductImage";
 import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_META,
   type Order,
   type OrderStatus,
+  type PaymentStatus,
 } from "@/lib/customer-types";
 import { tryBuildWhatsAppLink } from "@/lib/whatsapp";
 
@@ -20,14 +22,26 @@ const STATUS_OPTIONS: OrderStatus[] = [
   "cancelled",
 ];
 
+const PAYMENT_STATUS_OPTIONS: PaymentStatus[] = [
+  "cod",
+  "pending",
+  "receipt_uploaded",
+  "verified",
+];
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [draftStatus, setDraftStatus] = useState<Record<string, OrderStatus>>({});
+  const [draftPaymentStatus, setDraftPaymentStatus] = useState<Record<string, PaymentStatus>>({});
   const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{
+    url: string;
+    title: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checkoutStatus, setCheckoutStatus] = useState<{
     portal: boolean;
@@ -67,12 +81,15 @@ export default function AdminOrdersPage() {
       const list = Array.isArray(data.orders) ? data.orders : [];
       setOrders(list);
       const st: Record<string, OrderStatus> = {};
+      const pst: Record<string, PaymentStatus> = {};
       const nt: Record<string, string> = {};
       for (const o of list) {
         st[o.id] = o.status;
+        pst[o.id] = o.paymentStatus ?? (o.paymentMethod === "cod" ? "cod" : "pending");
         nt[o.id] = o.adminNotes;
       }
       setDraftStatus(st);
+      setDraftPaymentStatus(pst);
       setDraftNotes(nt);
     } catch {
       setError("Network error while loading orders.");
@@ -116,6 +133,7 @@ export default function AdminOrdersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status: draftStatus[orderId],
+          paymentStatus: draftPaymentStatus[orderId],
           adminNotes: draftNotes[orderId] ?? "",
         }),
       });
@@ -140,7 +158,7 @@ export default function AdminOrdersPage() {
               Order Fulfillment
             </span>
             {checkoutStatus ? (
-              checkoutStatus.portal && checkoutStatus.ordering ? (
+              checkoutStatus.ordering ? (
                 <span className="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-400">
                   Online Checkout: ON
                 </span>
@@ -213,6 +231,11 @@ export default function AdminOrdersPage() {
         <div className="space-y-4">
           {filtered.map((order) => {
             const meta = ORDER_STATUS_META[order.status];
+            const payMeta =
+              PAYMENT_STATUS_META[
+                order.paymentStatus ??
+                  (order.paymentMethod === "cod" ? "cod" : "pending")
+              ];
             const customerWa = tryBuildWhatsAppLink(
               `Assalam-o-Alaikum ${order.customerName} — update regarding your Mehar for Eyes order ${order.orderNumber}:`,
               order.customerPhone,
@@ -233,9 +256,19 @@ export default function AdminOrdersPage() {
                       >
                         {meta.label}
                       </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${payMeta.badgeClass}`}
+                      >
+                        {payMeta.label}
+                      </span>
                       <span className="rounded-full border border-foreground/15 bg-background px-2.5 py-0.5 text-[11px] text-foreground/75">
                         {PAYMENT_METHOD_LABELS[order.paymentMethod]}
                       </span>
+                      {!order.customerId ? (
+                        <span className="rounded-full border border-foreground/15 bg-background px-2.5 py-0.5 text-[10.5px] font-medium text-foreground/60">
+                          Guest
+                        </span>
+                      ) : null}
                     </div>
                     <p className="mt-1 text-xs text-foreground/75">
                       <strong>{order.customerName}</strong> ·{" "}
@@ -286,8 +319,8 @@ export default function AdminOrdersPage() {
                           {item.productName} × {item.quantity}
                         </p>
                         <p className="text-xs text-foreground/65">
-                          {item.lensPackage} (Frame Rs{" "}
-                          {item.framePricePkr.toLocaleString()} + Lens Rs{" "}
+                          {item.lensPackage} (Frame PKR{" "}
+                          {item.framePricePkr.toLocaleString()} + Lens PKR{" "}
                           {item.lensPricePkr.toLocaleString()})
                         </p>
                       </div>
@@ -317,6 +350,71 @@ export default function AdminOrdersPage() {
                       {order.prescriptionSnapshot.osAxis || "—"} / ADD{" "}
                       {order.prescriptionSnapshot.osAdd || "—"}
                     </p>
+                    {order.prescriptionSnapshot.notes ? (
+                      <p className="mt-1 text-[11px] text-foreground/75">
+                        Rx Notes: {order.prescriptionSnapshot.notes}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {order.rxImageUrl || order.paymentReceiptUrl ? (
+                  <div className="flex flex-wrap gap-3">
+                    {order.rxImageUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxImage({
+                            url: order.rxImageUrl!,
+                            title: `Prescription Slip — ${order.orderNumber}`,
+                          })
+                        }
+                        className="group flex items-center gap-3 rounded-lg border border-accent/30 bg-background p-2 text-left transition hover:border-accent"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={order.rxImageUrl}
+                          alt={`Prescription for ${order.orderNumber}`}
+                          className="h-14 w-14 rounded-md object-cover border border-foreground/10"
+                        />
+                        <div className="pr-2">
+                          <p className="text-xs font-semibold text-foreground group-hover:text-accent">
+                            Prescription Photo
+                          </p>
+                          <p className="text-[11px] text-foreground/60">
+                            Click to inspect full size
+                          </p>
+                        </div>
+                      </button>
+                    ) : null}
+
+                    {order.paymentReceiptUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxImage({
+                            url: order.paymentReceiptUrl!,
+                            title: `Payment Receipt — ${order.orderNumber}`,
+                          })
+                        }
+                        className="group flex items-center gap-3 rounded-lg border border-sky-500/35 bg-background p-2 text-left transition hover:border-sky-400"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={order.paymentReceiptUrl}
+                          alt={`Payment receipt for ${order.orderNumber}`}
+                          className="h-14 w-14 rounded-md object-cover border border-foreground/10"
+                        />
+                        <div className="pr-2">
+                          <p className="text-xs font-semibold text-foreground group-hover:text-sky-400">
+                            Payment Receipt
+                          </p>
+                          <p className="text-[11px] text-foreground/60">
+                            Click to verify transfer
+                          </p>
+                        </div>
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -326,8 +424,8 @@ export default function AdminOrdersPage() {
                   </p>
                 ) : null}
 
-                {/* Status & Admin Notes Update Bar */}
-                <div className="grid gap-3 rounded-lg border border-foreground/10 bg-background p-3.5 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+                {/* Status, Payment Status & Admin Notes Update Bar */}
+                <div className="grid gap-3 rounded-lg border border-foreground/10 bg-background p-3.5 sm:grid-cols-[11rem_11rem_1fr_auto] sm:items-end">
                   <div>
                     <label className="block text-[10px] font-semibold uppercase text-foreground/60">
                       Order Status
@@ -345,6 +443,32 @@ export default function AdminOrdersPage() {
                       {STATUS_OPTIONS.map((st) => (
                         <option key={st} value={st}>
                           {ORDER_STATUS_META[st].label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase text-foreground/60">
+                      Payment Status
+                    </label>
+                    <select
+                      value={
+                        draftPaymentStatus[order.id] ??
+                        order.paymentStatus ??
+                        (order.paymentMethod === "cod" ? "cod" : "pending")
+                      }
+                      onChange={(e) =>
+                        setDraftPaymentStatus((prev) => ({
+                          ...prev,
+                          [order.id]: e.target.value as PaymentStatus,
+                        }))
+                      }
+                      className="mt-1 block min-h-9 w-full rounded-lg border border-foreground/15 bg-surface px-2.5 text-xs text-foreground"
+                    >
+                      {PAYMENT_STATUS_OPTIONS.map((ps) => (
+                        <option key={ps} value={ps}>
+                          {PAYMENT_STATUS_META[ps].label}
                         </option>
                       ))}
                     </select>
@@ -382,6 +506,42 @@ export default function AdminOrdersPage() {
           })}
         </div>
       )}
+
+      {lightboxImage ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightboxImage.title}
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-surface shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-foreground/10 px-4 py-3">
+              <p className="font-mono text-xs font-semibold text-foreground">
+                {lightboxImage.title}
+              </p>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                className="rounded-lg border border-foreground/20 px-3 py-1 text-xs font-medium text-foreground hover:border-accent"
+              >
+                Close ✕
+              </button>
+            </div>
+            <div className="flex max-h-[80vh] items-center justify-center overflow-auto bg-black/40 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={lightboxImage.url}
+                alt={lightboxImage.title}
+                className="max-h-[75vh] w-auto rounded-lg object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

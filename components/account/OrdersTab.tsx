@@ -7,6 +7,7 @@ import {
   customerFetch,
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_META,
   type Order,
 } from "@/lib/customer-types";
 
@@ -80,6 +81,21 @@ export function OrdersTab({
                         className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${meta.badgeClass}`}
                       >
                         {meta.label}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          PAYMENT_STATUS_META[
+                            order.paymentStatus ??
+                              (order.paymentMethod === "cod" ? "cod" : "pending")
+                          ].badgeClass
+                        }`}
+                      >
+                        {
+                          PAYMENT_STATUS_META[
+                            order.paymentStatus ??
+                              (order.paymentMethod === "cod" ? "cod" : "pending")
+                          ].label
+                        }
                       </span>
                     </div>
                     <p className="mt-1 font-mono text-[11px] text-foreground/60">
@@ -176,8 +192,39 @@ export function OrdersTab({
                   </div>
                 ) : null}
 
-                {order.status === "pending" ? (
-                  <div className="mt-4 flex justify-end">
+                {order.rxImageUrl || order.paymentReceiptUrl ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {order.rxImageUrl ? (
+                      <a
+                        href={order.rxImageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 font-mono text-[10px] font-semibold text-emerald-700 hover:underline"
+                      >
+                        View Uploaded Rx ↗
+                      </a>
+                    ) : null}
+                    {order.paymentReceiptUrl ? (
+                      <a
+                        href={order.paymentReceiptUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-full border border-sky-500/35 bg-sky-500/10 px-3 py-1 font-mono text-[10px] font-semibold text-sky-700 hover:underline"
+                      >
+                        View Payment Receipt ↗
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+                  <Link
+                    href={`/track?order=${encodeURIComponent(order.orderNumber)}`}
+                    className="font-mono text-[10.5px] font-semibold text-accent uppercase hover:underline"
+                  >
+                    Shareable Track Link →
+                  </Link>
+                  {order.status === "pending" ? (
                     <button
                       type="button"
                       disabled={busyId === order.id}
@@ -186,8 +233,8 @@ export function OrdersTab({
                     >
                       {busyId === order.id ? "Cancelling…" : "Cancel Order"}
                     </button>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
             );
           })}

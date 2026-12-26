@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(settings.showLensesTab ? ["/lenses"] : []),
     ...(settings.showGalleryTab ? ["/gallery"] : []),
     ...(settings.showMedicinesTab ? ["/medicines"] : []),
+    "/track",
     "/about",
   ];
   const staticPages = staticPaths.map((path) => ({

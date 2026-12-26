@@ -121,6 +121,13 @@ type Response struct {
 	ShowLensesTab         bool         `json:"show_lenses_tab"`
 	ShowGalleryTab        bool         `json:"show_gallery_tab"`
 	ShowMedicinesTab      bool         `json:"show_medicines_tab"`
+	BankName              string       `json:"bank_name"`
+	BankAccountTitle      string       `json:"bank_account_title"`
+	BankAccountNumber     string       `json:"bank_account_number"`
+	WalletProvider        string       `json:"wallet_provider"`
+	WalletAccountTitle    string       `json:"wallet_account_title"`
+	WalletNumber          string       `json:"wallet_number"`
+	RxAdvanceNote         string       `json:"rx_advance_note"`
 	UpdatedAt             time.Time    `json:"updated_at"`
 }
 
@@ -189,6 +196,13 @@ type Input struct {
 	ShowLensesTab         *bool        `json:"show_lenses_tab"`
 	ShowGalleryTab        *bool        `json:"show_gallery_tab"`
 	ShowMedicinesTab      *bool        `json:"show_medicines_tab"`
+	BankName              string       `json:"bank_name"`
+	BankAccountTitle      string       `json:"bank_account_title"`
+	BankAccountNumber     string       `json:"bank_account_number"`
+	WalletProvider        string       `json:"wallet_provider"`
+	WalletAccountTitle    string       `json:"wallet_account_title"`
+	WalletNumber          string       `json:"wallet_number"`
+	RxAdvanceNote         string       `json:"rx_advance_note"`
 }
 
 var (
@@ -878,6 +892,42 @@ func (in *Input) NormalizeAndValidate() (sqlcgen.UpsertSiteSettingsParams, error
 		out.ShowMedicinesTab = *in.ShowMedicinesTab
 	}
 
+	bankName, err := checkOptionalText(in.BankName, "bank_name", 120)
+	if err != nil {
+		return sqlcgen.UpsertSiteSettingsParams{}, err
+	}
+	bankAccountTitle, err := checkOptionalText(in.BankAccountTitle, "bank_account_title", 120)
+	if err != nil {
+		return sqlcgen.UpsertSiteSettingsParams{}, err
+	}
+	bankAccountNumber, err := checkOptionalText(in.BankAccountNumber, "bank_account_number", 80)
+	if err != nil {
+		return sqlcgen.UpsertSiteSettingsParams{}, err
+	}
+	walletProvider, err := checkOptionalText(in.WalletProvider, "wallet_provider", 80)
+	if err != nil {
+		return sqlcgen.UpsertSiteSettingsParams{}, err
+	}
+	walletAccountTitle, err := checkOptionalText(in.WalletAccountTitle, "wallet_account_title", 120)
+	if err != nil {
+		return sqlcgen.UpsertSiteSettingsParams{}, err
+	}
+	walletNumber, err := checkOptionalText(in.WalletNumber, "wallet_number", 40)
+	if err != nil {
+		return sqlcgen.UpsertSiteSettingsParams{}, err
+	}
+	rxAdvanceNote, err := checkOptionalText(in.RxAdvanceNote, "rx_advance_note", 400)
+	if err != nil {
+		return sqlcgen.UpsertSiteSettingsParams{}, err
+	}
+	out.BankName = bankName
+	out.BankAccountTitle = bankAccountTitle
+	out.BankAccountNumber = bankAccountNumber
+	out.WalletProvider = walletProvider
+	out.WalletAccountTitle = walletAccountTitle
+	out.WalletNumber = walletNumber
+	out.RxAdvanceNote = rxAdvanceNote
+
 	return out, nil
 }
 
@@ -972,6 +1022,13 @@ func toResponse(row sqlcgen.SiteSetting) Response {
 		ShowLensesTab:         row.ShowLensesTab,
 		ShowGalleryTab:        row.ShowGalleryTab,
 		ShowMedicinesTab:      row.ShowMedicinesTab,
+		BankName:              row.BankName,
+		BankAccountTitle:      row.BankAccountTitle,
+		BankAccountNumber:     row.BankAccountNumber,
+		WalletProvider:        row.WalletProvider,
+		WalletAccountTitle:    row.WalletAccountTitle,
+		WalletNumber:          row.WalletNumber,
+		RxAdvanceNote:         row.RxAdvanceNote,
 		UpdatedAt:             row.UpdatedAt.Time.UTC(),
 	}
 }
